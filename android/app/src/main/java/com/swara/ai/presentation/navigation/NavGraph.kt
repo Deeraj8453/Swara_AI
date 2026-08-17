@@ -1,0 +1,105 @@
+package com.swara.ai.presentation.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.swara.ai.presentation.chat.ChatScreen
+import com.swara.ai.presentation.home.HomeScreen
+import com.swara.ai.presentation.onboarding.OnboardingScreen
+import com.swara.ai.presentation.profile.ProfileScreen
+import com.swara.ai.presentation.register.RegisterScreen
+import com.swara.ai.presentation.settings.SettingsScreen
+import com.swara.ai.presentation.splash.SplashScreen
+import com.swara.ai.domain.system.BillingRepository
+import com.swara.ai.domain.system.SystemIntentsRepository
+
+sealed class Screen(val route: String) {
+    object Splash : Screen("splash")
+    object Onboarding : Screen("onboarding")
+    object Login : Screen("login")
+    object Register : Screen("register")
+    object Home : Screen("home")
+    object Chat : Screen("chat")
+    object Settings : Screen("settings")
+    object Profile : Screen("profile")
+}
+
+@Composable
+fun NavGraph(
+    navController: NavHostController = rememberNavController(),
+    billingRepository: BillingRepository,
+    systemIntentsRepository: SystemIntentsRepository
+) {
+
+    NavHost(
+        navController = navController,
+        startDestination = Screen.Splash.route
+    ) {
+        composable(route = Screen.Splash.route) {
+            SplashScreen(
+                onSplashFinished = {
+                    navController.navigate(Screen.Onboarding.route) {
+                        popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(route = Screen.Onboarding.route) {
+            OnboardingScreen(
+                onFinishOnboarding = {
+                    navController.navigate(Screen.Register.route) {
+                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(route = Screen.Register.route) {
+            RegisterScreen(
+                onRegisterSuccess = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Register.route) { inclusive = true }
+                    }
+                },
+                onNavigateToLogin = {
+                    navController.navigate(Screen.Home.route)
+                }
+            )
+        }
+
+        composable(route = Screen.Home.route) {
+            HomeScreen(
+                onNavigateToChat = {
+                    navController.navigate(Screen.Chat.route)
+                },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
+                onNavigateToProfile = { navController.navigate(Screen.Profile.route) }
+            )
+        }
+
+        composable(route = Screen.Chat.route) {
+            ChatScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.Settings.route) {
+            SettingsScreen(
+                billingRepository = billingRepository,
+                systemIntentsRepository = systemIntentsRepository,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.Profile.route) {
+            ProfileScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+    }
+}

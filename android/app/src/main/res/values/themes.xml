@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Base app theme for SwaraAI.
+        Uses Theme.AppCompat.DayNight.NoActionBar — always available via
+        androidx.appcompat:appcompat (pulled in transitively by Compose activity).
+        Compose renders its own Material3 theming; this is only the window chrome.
+    -->
+    <style name="Theme.SwaraAI" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Splash screen theme (same chrome, applied before Compose loads) -->
+    <style name="Theme.SwaraAI.Splash" parent="Theme.SwaraAI" />
+</resources>

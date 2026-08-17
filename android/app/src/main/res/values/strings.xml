@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Swara AI</string>
+    <string name="wake_word_channel_name">Wake Word</string>
+    <string name="wake_word_channel_desc">Swara AI is listening for \"Hey Swara\"</string>
+    <string name="alarm_channel_name">Alarms</string>
+    <string name="alarm_channel_desc">Swara AI alarm notifications</string>
+    <string name="notification_wake_word_title">Swara is listening</string>
+    <string name="notification_wake_word_text">Say \"Hey Swara\" to start</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Swara AI launcher foreground icon.
+    A stylised sound-wave / "S" mark in white — renders on the purple background.
+    At production: replace with the actual brand SVG converted to Android VectorDrawable.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,20
+            C35.22,20 20,35.22 20,54
+            C20,72.78 35.22,88 54,88
+            C72.78,88 88,72.78 88,54
+            C88,35.22 72.78,20 54,20Z
+            M54,84
+            C37.43,84 24,70.57 24,54
+            C24,37.43 37.43,24 54,24
+            C70.57,24 84,37.43 84,54
+            C84,70.57 70.57,84 54,84Z" />
+
+    <!-- Sound wave bars (centre mic indicator) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,46 L44,62 Q44,64 46,64 L46,44 Q44,44 44,46Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,40 L50,68 Q50,70 52,70 L52,38 Q50,38 50,40Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,44 L56,64 Q56,66 58,66 L58,42 Q56,42 56,44Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,48 L62,60 Q62,62 64,62 L64,46 Q62,46 62,48Z" />
+</vector>
