@@ -1,14 +1,17 @@
 package com.swara.ai.domain.agent
 
 import android.util.Log
+import com.swara.ai.domain.audit.AuditLogger
+import com.swara.ai.domain.audit.AuditOutcome
+import com.swara.ai.domain.security.InputSanitizer
+import com.swara.ai.domain.security.PromptInjectionDetector
+import com.swara.ai.domain.tools.ToolRiskLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -16,24 +19,30 @@ import javax.inject.Singleton
 
 /**
  * Phase 31 — Agent Orchestrator.
+ * Phase 53 upgrade — Security hardened entry point.
  *
- * Routes user intents to the appropriate agent(s):
- *   1. [PlannerAgent] always runs first to decompose the intent.
- *   2. [ToolAgent] executes the resulting steps.
- *   3. Results are streamed back to the caller via [AgentEvent] flow.
+ * Security pipeline (runs BEFORE any AI model sees the input):
+ *   1. [InputSanitizer]            — strip null bytes, control chars, homoglyphs
+ *   2. [PromptInjectionDetector]   — detect jailbreak / injection attempts
+ *   3. [PlannerAgent]              — decompose intent into tool steps
+ *   4. [ToolAgent] via [ToolRiskEngine] — execute steps with risk gating
  *
- * Supports:
- *   • Parallel step execution (where steps are independent)
- *   • Task cancellation
- *   • Active task tracking (UI can query current tasks)
+ * Blocked inputs are audit-logged and the user receives a clear rejection message.
+ * Suspicious inputs are flagged, logged, and processed with reduced trust.
  */
 @Singleton
 class AgentOrchestrator @Inject constructor(
     private val plannerAgent: PlannerAgent,
-    private val toolAgent: ToolAgent
+    private val toolAgent: ToolAgent,
+    private val inputSanitizer: InputSanitizer,
+    private val injectionDetector: PromptInjectionDetector,
+    private val auditLogger: AuditLogger
 ) {
     companion object {
         private const val TAG = "AgentOrchestrator"
+        private const val REJECTION_MSG =
+            "I'm sorry, but I can't process that request. It appears to contain instructions " +
+            "that could compromise my safety guidelines. Please rephrase your request."
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -49,29 +58,68 @@ class AgentOrchestrator @Inject constructor(
      * Submit a user intent for agent processing.
      *
      * Returns the [AgentTask.id] immediately. Progress is emitted via [events].
+     * If the input is blocked by security checks, a rejection event is emitted
+     * immediately and no task is queued.
      */
     fun submit(intent: String, conversationContext: List<String> = emptyList()): String {
         val task = AgentTask(intent = intent, conversationContext = conversationContext)
-        Log.i(TAG, "Submitted task ${task.id}: $intent")
 
         val job = scope.launch {
             try {
-                // Step 1: Plan
-                plannerAgent.execute(task).collect { event ->
+                // ── Step 1: Sanitize raw input ────────────────────────────────
+                val sanitizationResult = inputSanitizer.sanitize(intent)
+                val cleanIntent = sanitizationResult.sanitized
+                if (sanitizationResult.wasModified) {
+                    Log.w(TAG, "Input sanitized (truncated=${sanitizationResult.truncated}, " +
+                            "removed=${sanitizationResult.removedCategories})")
+                }
+
+                // ── Step 2: Injection detection ───────────────────────────────
+                val detection = injectionDetector.analyze(cleanIntent)
+                when (detection.verdict) {
+                    PromptInjectionDetector.Verdict.BLOCKED -> {
+                        Log.w(TAG, "Prompt injection BLOCKED: score=${detection.score}")
+                        auditLogger.logInjectionAttempt(
+                            rawInput = cleanIntent,
+                            injectionScore = detection.score,
+                            triggeredPatterns = detection.triggeredPatterns
+                        )
+                        task.state = AgentState.FAILED
+                        _events.emit(AgentEvent.TaskFailed(task, REJECTION_MSG))
+                        return@launch
+                    }
+                    PromptInjectionDetector.Verdict.SUSPICIOUS -> {
+                        Log.w(TAG, "Suspicious input — processing with reduced trust")
+                        auditLogger.logInjectionAttempt(
+                            rawInput = cleanIntent,
+                            injectionScore = detection.score,
+                            triggeredPatterns = detection.triggeredPatterns
+                        )
+                        // Continue processing but flag it
+                    }
+                    PromptInjectionDetector.Verdict.SAFE -> { /* normal path */ }
+                }
+
+                // ── Step 3: Plan ──────────────────────────────────────────────
+                val secureTask = task.copy(intent = cleanIntent)
+                Log.i(TAG, "Submitted task ${secureTask.id}: ${cleanIntent.take(80)}")
+                plannerAgent.execute(secureTask).collect { event ->
                     _events.emit(event)
                     if (event is AgentEvent.WaitingForUser) {
-                        task.state = AgentState.PAUSED
+                        secureTask.state = AgentState.PAUSED
                         return@collect
                     }
                 }
 
-                if (task.state == AgentState.PAUSED || task.state == AgentState.FAILED) return@launch
+                if (secureTask.state == AgentState.PAUSED ||
+                    secureTask.state == AgentState.FAILED) return@launch
 
-                // Step 2: Execute
-                task.state = AgentState.EXECUTING
-                toolAgent.execute(task).collect { event ->
+                // ── Step 4: Execute (ToolRiskEngine gates each tool call) ─────
+                secureTask.state = AgentState.EXECUTING
+                toolAgent.execute(secureTask).collect { event ->
                     _events.emit(event)
                 }
+
             } catch (e: Exception) {
                 Log.e(TAG, "Task ${task.id} failed: ${e.message}")
                 task.state = AgentState.FAILED

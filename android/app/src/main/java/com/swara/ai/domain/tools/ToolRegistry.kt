@@ -62,21 +62,27 @@ class ToolRegistry @Inject constructor(
 /**
  * Parses the AI token stream for [TOOL_CALL:{...}] blocks and executes them.
  *
+ * Phase 53 upgrade: all tool calls now flow through [ToolRiskEngine] before
+ * execution. HIGH/CRITICAL risk tools suspend until the user confirms.
+ *
  * Returns the same tokens with any TOOL_CALL blocks replaced by their results,
  * so the final conversation text reads naturally.
  */
 @Singleton
 class ToolDispatcher @Inject constructor(
-    private val registry: ToolRegistry
+    private val registry: ToolRegistry,
+    private val riskEngine: ToolRiskEngine,
+    private val auditLogger: com.swara.ai.domain.audit.AuditLogger
 ) {
     companion object {
         private const val TAG = "ToolDispatcher"
-        private val TOOL_CALL_REGEX = Regex("""\[TOOL_CALL:(\{.*?})]""", RegexOption.DOT_MATCHES_ALL)
+        private val TOOL_CALL_REGEX = Regex("""\\[TOOL_CALL:(\{.*?})]""", RegexOption.DOT_MATCHES_ALL)
     }
 
     /**
      * Process an accumulated AI response string.
-     * Finds all TOOL_CALL blocks, executes them, and substitutes results inline.
+     * Finds all TOOL_CALL blocks, evaluates risk, executes if permitted,
+     * and substitutes results inline.
      */
     suspend fun processResponse(response: String): String {
         var result = response
@@ -85,9 +91,9 @@ class ToolDispatcher @Inject constructor(
 
         for (match in matches) {
             try {
-                val json = JSONObject(match.groupValues[1])
+                val json = org.json.JSONObject(match.groupValues[1])
                 val name = json.getString("name")
-                val argsJson = json.optJSONObject("args") ?: JSONObject()
+                val argsJson = json.optJSONObject("args") ?: org.json.JSONObject()
                 val args = mutableMapOf<String, String>()
                 argsJson.keys().forEach { k -> args[k] = argsJson.getString(k) }
 
@@ -103,14 +109,46 @@ class ToolDispatcher @Inject constructor(
 
     /**
      * Directly execute a tool by name (used by Agent Framework).
+     * All calls flow through [ToolRiskEngine] for authorization.
      */
     suspend fun execute(name: String, args: Map<String, String>): String {
         val tool = registry.getTool(name)
-        return if (tool != null) {
-            Log.d(TAG, "Executing tool: $name with $args")
-            tool.execute(args)
-        } else {
-            "Unknown tool: $name"
+            ?: return "Unknown tool: $name".also { Log.w(TAG, "Tool not found: $name") }
+
+        val description = "Execute tool '$name' with args: ${args.entries.take(3).joinToString { "${it.key}=${it.value.take(50)}" }}"
+
+        return when (val decision = riskEngine.evaluate(tool, args, description)) {
+            is ExecutionDecision.Allow -> {
+                Log.d(TAG, "Executing tool: $name")
+                try {
+                    val result = tool.execute(args)
+                    if (tool.riskLevel.requiresAuditLog) {
+                        auditLogger.log(
+                            action = description,
+                            toolName = name,
+                            riskLevel = tool.riskLevel,
+                            confirmed = tool.riskLevel.requiresConfirmation,
+                            outcome = com.swara.ai.domain.audit.AuditOutcome.SUCCESS
+                        )
+                    }
+                    result
+                } catch (e: Exception) {
+                    auditLogger.log(
+                        action = description,
+                        toolName = name,
+                        riskLevel = tool.riskLevel,
+                        confirmed = false,
+                        outcome = com.swara.ai.domain.audit.AuditOutcome.FAILURE,
+                        failureReason = e.message
+                    )
+                    "Tool '$name' failed: ${e.localizedMessage}"
+                }
+            }
+            is ExecutionDecision.Deny -> {
+                Log.i(TAG, "Tool '$name' denied: ${decision.reason}")
+                "Action cancelled: ${decision.reason}"
+            }
         }
     }
 }
+

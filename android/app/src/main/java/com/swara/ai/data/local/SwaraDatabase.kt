@@ -6,6 +6,8 @@ import com.swara.ai.domain.ai.AiResponseCacheDao
 import com.swara.ai.domain.ai.AiResponseCacheEntity
 import com.swara.ai.domain.ai.AiUsageDao
 import com.swara.ai.domain.ai.AiUsageEvent
+import com.swara.ai.domain.audit.AuditEventDao
+import com.swara.ai.domain.audit.AuditEventEntity
 
 /**
  * Central Room database for Swara AI.
@@ -16,6 +18,7 @@ import com.swara.ai.domain.ai.AiUsageEvent
  *   v3 — Added AiUsageEvent for telemetry (Phase 30)
  *   v4 — Added MockInterviewSessionEntity, QuizSessionEntity, StudyPlanEntity (Phase 38)
  *        Added HabitEntity (Phase 39), TripPlanEntity, ExpenseEntity (Phase 40)
+ *   v5 — Added AiResponseCacheEntity (Phase 49), AuditEventEntity (Phase 53)
  *
  * Migration strategy: destructive fallback during development.
  * Add explicit migrations before first production Play Store release.
@@ -36,9 +39,10 @@ import com.swara.ai.domain.ai.AiUsageEvent
         HabitEntity::class,
         TripPlanEntity::class,
         ExpenseEntity::class,
-        AiResponseCacheEntity::class
+        AiResponseCacheEntity::class,
+        AuditEventEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class SwaraDatabase : RoomDatabase() {
@@ -55,4 +59,6 @@ abstract class SwaraDatabase : RoomDatabase() {
     abstract fun tripPlanDao(): TripPlanDao
     abstract fun expenseDao(): ExpenseDao
     abstract fun aiResponseCacheDao(): AiResponseCacheDao
+    abstract fun auditEventDao(): AuditEventDao
 }
+

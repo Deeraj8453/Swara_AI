@@ -15,7 +15,10 @@ class ShareTool @Inject constructor(
 
     override val name = "share_text"
     override val description = "Share text using the Android Share Sheet. Use this when the user asks to share a message, link, or generated content."
-    
+    // MEDIUM risk — Android Share Sheet gives user control before sending
+    override val riskLevel = ToolRiskLevel.MEDIUM
+    override val auditPolicy = AuditPolicy.METADATA_ONLY
+
     override fun schema(): Map<String, Any> = mapOf(
         "name" to name,
         "description" to description,

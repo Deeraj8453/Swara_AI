@@ -39,8 +39,8 @@ class TravelRepositoryImpl @Inject constructor(
                 destination = destination,
                 startDate = startDate,
                 endDate = endDate,
-                itineraryJson = itinerary.toJson(),
-                packingListJson = packingList.toJson(),
+                itineraryJson = itinerary.toItineraryJson(),
+                packingListJson = packingList.toPackingListJson(),
                 budgetUsd = budgetUsd,
                 notes = notes
             )
@@ -112,7 +112,7 @@ class TravelRepositoryImpl @Inject constructor(
         notes = notes, createdAt = createdAt
     )
 
-    private fun List<ItineraryDay>.toJson(): String {
+    private fun List<ItineraryDay>.toItineraryJson(): String {
         val arr = JSONArray()
         forEach { day ->
             arr.put(JSONObject().apply {
@@ -124,7 +124,7 @@ class TravelRepositoryImpl @Inject constructor(
         return arr.toString()
     }
 
-    private fun List<PackingItem>.toJson(): String {
+    private fun List<PackingItem>.toPackingListJson(): String {
         val arr = JSONArray()
         forEach { item ->
             arr.put(JSONObject().apply {

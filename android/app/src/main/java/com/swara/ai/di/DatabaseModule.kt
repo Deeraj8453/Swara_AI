@@ -16,6 +16,7 @@ import com.swara.ai.data.local.TripPlanDao
 import com.swara.ai.data.local.UserDao
 import com.swara.ai.domain.ai.AiResponseCacheDao
 import com.swara.ai.domain.ai.AiUsageDao
+import com.swara.ai.domain.audit.AuditEventDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -62,4 +63,7 @@ object DatabaseModule {
 
     // ── Phase 49 — AI Response Cache ──────────────────────────────────────────
     @Provides fun provideAiResponseCacheDao(db: SwaraDatabase): AiResponseCacheDao = db.aiResponseCacheDao()
+
+    // ── Phase 53 — Audit Log ──────────────────────────────────────────────────
+    @Provides fun provideAuditEventDao(db: SwaraDatabase): AuditEventDao = db.auditEventDao()
 }

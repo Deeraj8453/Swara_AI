@@ -16,7 +16,10 @@ class ClipboardTool @Inject constructor(
 
     override val name = "clipboard"
     override val description = "Copy text to the system clipboard."
-    
+    // Writing to clipboard is HIGH risk — it can silently replace user's clipboard content
+    override val riskLevel = ToolRiskLevel.HIGH
+    override val auditPolicy = AuditPolicy.FULL
+
     override fun schema(): Map<String, Any> = mapOf(
         "name" to name,
         "description" to description,

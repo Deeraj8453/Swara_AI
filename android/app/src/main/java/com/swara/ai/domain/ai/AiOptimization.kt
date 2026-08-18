@@ -210,13 +210,22 @@ class AiResponseCache @Inject constructor(
 // ── AdaptiveRouter ────────────────────────────────────────────────────────────
 
 /**
- * Phase 49 — Adaptive AI router.
+ * Phase 53 — Multi-Provider Adaptive AI Router.
  *
- * Routes requests to the optimal AI model based on real-time signals:
- *  - Battery level (use smaller model when low)
- *  - Network quality (fall back to local if offline)
- *  - Query complexity (route complex reasoning to powerful models)
- *  - Provider latency history (prefer faster providers)
+ * Routes each request to the optimal AI provider based on:
+ *   1. Query type (simple / complex / vision / coding / translation)
+ *   2. Battery level (conserve power with smaller models when low)
+ *   3. Provider health (circuit breaker — skip unhealthy providers)
+ *   4. Latency history (prefer faster providers over time)
+ *
+ * Provider routing table:
+ *   Simple Q&A          → Gemini Flash > GPT-4o-mini
+ *   Complex reasoning   → GPT-4o > Claude > Gemini Pro
+ *   Vision              → Gemini Vision > GPT-4o-vision
+ *   Coding              → GPT-4o > Claude > Gemini
+ *   Translation         → Gemini > GPT-4o-mini
+ *   Battery-saver       → GPT-4o-mini (cheapest)
+ *   Offline             → local (no network call)
  */
 @Singleton
 class AdaptiveRouter @Inject constructor(
@@ -224,50 +233,187 @@ class AdaptiveRouter @Inject constructor(
     private val promptOptimizer: PromptOptimizer
 ) {
 
-    enum class ModelTier { FAST, BALANCED, POWERFUL }
+    enum class ModelTier { FAST, BALANCED, POWERFUL, LOCAL }
 
     data class RoutingDecision(
         val provider: String,
         val model: String,
         val tier: ModelTier,
-        val reason: String
+        val reason: String,
+        val fallbackProviders: List<Pair<String, String>> = emptyList()
     )
 
-    private val latencyHistory = mutableMapOf<String, MutableList<Long>>()
+    /** Circuit breaker state per provider. */
+    private data class ProviderHealth(
+        var consecutiveFailures: Int = 0,
+        var lastFailureMs: Long = 0L,
+        val circuitOpenThreshold: Int = 3,
+        val recoveryWindowMs: Long = 60_000L  // 60 seconds
+    ) {
+        fun isHealthy(): Boolean {
+            if (consecutiveFailures < circuitOpenThreshold) return true
+            // Half-open: allow one probe after recovery window
+            return System.currentTimeMillis() - lastFailureMs > recoveryWindowMs
+        }
+
+        fun recordFailure() {
+            consecutiveFailures++
+            lastFailureMs = System.currentTimeMillis()
+        }
+
+        fun recordSuccess() {
+            consecutiveFailures = 0
+        }
+    }
+
+    private val latencyHistory = mutableMapOf<String, ArrayDeque<Long>>()
+    private val providerHealth = mutableMapOf(
+        "openai" to ProviderHealth(),
+        "gemini" to ProviderHealth(),
+        "anthropic" to ProviderHealth(),
+        "local" to ProviderHealth()
+    )
+
+    /** Keywords that classify a query as needing a POWERFUL model. */
+    private val complexKeywords = setOf(
+        "explain", "compare", "analyse", "analyze", "strategy", "architecture",
+        "design", "debate", "pros and cons", "difference between", "trade-off",
+        "step by step", "in detail", "comprehensively", "research"
+    )
+
+    private val codingKeywords = setOf(
+        "code", "function", "class", "implement", "debug", "bug", "refactor",
+        "algorithm", "sql", "api", "script", "kotlin", "java", "python"
+    )
+
+    private val visionKeywords = setOf(
+        "image", "photo", "picture", "screenshot", "camera", "read this",
+        "what is in", "describe this", "scan", "ocr"
+    )
+
+    private val translationKeywords = setOf(
+        "translate", "translation", "in hindi", "in kannada", "in spanish",
+        "convert to", "say in", "how to say"
+    )
 
     fun route(prompt: String, forceOnline: Boolean = false): RoutingDecision {
         val isBatteryLow = batteryOptimizer.shouldThrottle()
-        val wordCount = prompt.split("\\s+".toRegex()).size
-        val isComplex = wordCount > 30 ||
-                prompt.contains("explain", ignoreCase = true) ||
-                prompt.contains("compare", ignoreCase = true)
+        val lower = prompt.lowercase()
 
-        return when {
-            isBatteryLow -> RoutingDecision(
+        // Battery-saver override
+        if (isBatteryLow) {
+            return RoutingDecision(
                 provider = "openai", model = "gpt-4o-mini",
                 tier = ModelTier.FAST,
-                reason = "Battery low — using fast model to conserve power"
+                reason = "Battery low — conserving power with fast model",
+                fallbackProviders = listOf("gemini" to "gemini-1.5-flash")
             )
-            isComplex -> RoutingDecision(
-                provider = "openai", model = "gpt-4o",
+        }
+
+        val isVision = visionKeywords.any { lower.contains(it) }
+        val isCoding = codingKeywords.any { lower.contains(it) }
+        val isTranslation = translationKeywords.any { lower.contains(it) }
+        val isComplex = complexKeywords.any { lower.contains(it) } || prompt.split(" ").size > 40
+
+        return when {
+            isVision -> routeWithFallback(
+                primary = "gemini" to "gemini-1.5-pro-vision",
+                fallbacks = listOf("openai" to "gpt-4o"),
                 tier = ModelTier.POWERFUL,
-                reason = "Complex query detected — using powerful model"
+                reason = "Vision query → Gemini Vision"
             )
-            else -> RoutingDecision(
-                provider = "openai", model = "gpt-4o-mini",
-                tier = ModelTier.BALANCED,
-                reason = "Standard query — using balanced model"
+            isCoding -> routeWithFallback(
+                primary = "openai" to "gpt-4o",
+                fallbacks = listOf("anthropic" to "claude-3-5-sonnet-20241022", "gemini" to "gemini-1.5-pro"),
+                tier = ModelTier.POWERFUL,
+                reason = "Coding query → GPT-4o (best code generation)"
+            )
+            isTranslation -> routeWithFallback(
+                primary = "gemini" to "gemini-1.5-flash",
+                fallbacks = listOf("openai" to "gpt-4o-mini"),
+                tier = ModelTier.FAST,
+                reason = "Translation query → Gemini Flash"
+            )
+            isComplex -> routeWithFallback(
+                primary = "openai" to "gpt-4o",
+                fallbacks = listOf("anthropic" to "claude-3-5-sonnet-20241022", "gemini" to "gemini-1.5-pro"),
+                tier = ModelTier.POWERFUL,
+                reason = "Complex reasoning → GPT-4o"
+            )
+            else -> routeWithFallback(
+                primary = "gemini" to "gemini-1.5-flash",
+                fallbacks = listOf("openai" to "gpt-4o-mini"),
+                tier = ModelTier.FAST,
+                reason = "Standard query → Gemini Flash (fast + cheap)"
             )
         }
     }
 
-    fun recordLatency(provider: String, latencyMs: Long) {
-        latencyHistory.getOrPut(provider) { mutableListOf() }.apply {
-            add(latencyMs)
-            if (size > 20) removeAt(0) // sliding window
+    private fun routeWithFallback(
+        primary: Pair<String, String>,
+        fallbacks: List<Pair<String, String>>,
+        tier: ModelTier,
+        reason: String
+    ): RoutingDecision {
+        // Try primary provider first
+        val primaryHealth = providerHealth[primary.first]
+        if (primaryHealth?.isHealthy() == true) {
+            return RoutingDecision(
+                provider = primary.first,
+                model = primary.second,
+                tier = tier,
+                reason = reason,
+                fallbackProviders = fallbacks
+            )
+        }
+
+        // Primary unhealthy — try first healthy fallback
+        for (fallback in fallbacks) {
+            val fbHealth = providerHealth[fallback.first]
+            if (fbHealth?.isHealthy() == true) {
+                return RoutingDecision(
+                    provider = fallback.first,
+                    model = fallback.second,
+                    tier = tier,
+                    reason = "$reason (fallback: ${primary.first} unhealthy)",
+                    fallbackProviders = fallbacks.filter { it.first != fallback.first }
+                )
+            }
+        }
+
+        // All providers unhealthy — force the primary and let it fail naturally
+        return RoutingDecision(
+            provider = primary.first,
+            model = primary.second,
+            tier = tier,
+            reason = "$reason (all fallbacks unhealthy — forcing primary)"
+        )
+    }
+
+    /** Record a successful API call — resets circuit breaker for provider. */
+    fun recordSuccess(provider: String, latencyMs: Long) {
+        providerHealth[provider]?.recordSuccess()
+        latencyHistory.getOrPut(provider) { ArrayDeque(20) }.apply {
+            addLast(latencyMs)
+            if (size > 20) removeFirst()
         }
     }
 
+    /** Record a failed API call — may open circuit breaker for provider. */
+    fun recordFailure(provider: String) {
+        providerHealth[provider]?.recordFailure()
+        android.util.Log.w("AdaptiveRouter",
+            "Provider '$provider' failure recorded. " +
+            "Consecutive failures: ${providerHealth[provider]?.consecutiveFailures}")
+    }
+
+    /** Average latency for a provider over the last 20 calls. */
     fun averageLatency(provider: String): Long? =
-        latencyHistory[provider]?.takeIf { it.isNotEmpty() }?.average()?.toLong()
+        latencyHistory[provider]?.takeIf { it.isNotEmpty() }
+            ?.average()?.toLong()
+
+    /** @deprecated Use [recordSuccess] / [recordFailure] instead. */
+    @Deprecated("Use recordSuccess/recordFailure", ReplaceWith("recordSuccess(provider, latencyMs)"))
+    fun recordLatency(provider: String, latencyMs: Long) = recordSuccess(provider, latencyMs)
 }
+

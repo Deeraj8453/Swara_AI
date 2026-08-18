@@ -12,10 +12,22 @@ import javax.inject.Singleton
 /**
  * Base interface every Swara tool / plugin implements.
  * Tools are invoked when the AI response stream contains a [TOOL_CALL:{name,...}] block.
+ *
+ * Phase 53 upgrade: every tool declares its [riskLevel] and [auditPolicy].
+ * Existing tools inherit safe defaults (LOW risk, no confirmation required).
  */
 interface SwaraTool {
     val name: String
     val description: String
+
+    /** Risk classification. Drives confirmation + biometric requirements. Default: LOW. */
+    val riskLevel: ToolRiskLevel get() = ToolRiskLevel.LOW
+
+    /** Android permissions this tool requires (for pre-flight checks). */
+    val requiredPermissions: List<String> get() = emptyList()
+
+    /** Audit policy for this tool's executions. */
+    val auditPolicy: AuditPolicy get() = AuditPolicy.NONE
 
     /** JSON schema for the LLM to understand how to call this tool. */
     fun schema(): Map<String, Any>
