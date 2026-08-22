@@ -11,8 +11,8 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
  * Application class for Swara AI.
  *
  * Responsibilities:
- *   • Firebase / Crashlytics initialisation (Phase 22)
- *   • StrictMode in debug builds (Phase 20)
+ *   • Firebase / Crashlytics initialisation ()
+ *   • StrictMode in debug builds ()
  */
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -37,7 +37,7 @@ class SwaraApplication : Application() {
             modules(appModule)
         }
 
-        // Phase 22 — Firebase (requires google-services.json in app/)
+        // services.json in app/)
         // If the file is absent, FirebaseApp.initializeApp returns null gracefully.
         try {
             FirebaseApp.initializeApp(this)
@@ -47,7 +47,7 @@ class SwaraApplication : Application() {
             Log.w("SwaraApplication", "Firebase init skipped: \${e.message}")
         }
 
-        // Phase 56 — Proactive AI worker scheduling
+        //  — Proactive AI worker scheduling
         val proactiveWorkRequest = PeriodicWorkRequestBuilder<ProactiveEngineWorker>(4, TimeUnit.HOURS)
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
@@ -56,7 +56,7 @@ class SwaraApplication : Application() {
             proactiveWorkRequest
         )
 
-        // Phase 20 — StrictMode: detect disk/network on main thread in debug
+        // detect disk/network on main thread in debug
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             if (isDebugBuild()) {
                 StrictMode.setThreadPolicy(

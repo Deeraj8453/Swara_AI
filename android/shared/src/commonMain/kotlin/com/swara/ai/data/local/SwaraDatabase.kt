@@ -15,10 +15,10 @@ import com.swara.ai.domain.audit.AuditEventEntity
  * Version history:
  *   v1 — Initial schema
  *   v2 — Added ConversationEntity, MemoryEntity, NoteEntity, TodoEntity
- *   v3 — Added AiUsageEvent for telemetry (Phase 30)
- *   v4 — Added MockInterviewSessionEntity, QuizSessionEntity, StudyPlanEntity (Phase 38)
- *        Added HabitEntity (Phase 39), TripPlanEntity, ExpenseEntity (Phase 40)
- *   v5 — Added AiResponseCacheEntity (Phase 49), AuditEventEntity (Phase 53)
+ *   v3 — Added AiUsageEvent for telemetry ()
+ *   v4 — Added MockInterviewSessionEntity, QuizSessionEntity, StudyPlanEntity ()
+ *        Added HabitEntity (), TripPlanEntity, ExpenseEntity ()
+ *   v5 — Added AiResponseCacheEntity (), AuditEventEntity ()
  *
  * Migration strategy: destructive fallback during development.
  * Add explicit migrations before first production Play Store release.

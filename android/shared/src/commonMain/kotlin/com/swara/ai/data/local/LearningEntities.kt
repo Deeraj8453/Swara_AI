@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 import java.util.UUID
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 38 — Learning Assistant Room Entities
+//  — Learning Assistant Room Entities
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Stores a mock interview session and its per-question transcript. */

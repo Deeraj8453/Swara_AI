@@ -3,7 +3,7 @@ package com.swara.ai.domain.memory
 import android.util.Log
 
 /**
- * Phase 53 — Memory Privacy Firewall.
+ *  — Memory Privacy Firewall.
  *
  * Enforces a strict separation between what Swara knows and what it is allowed
  * to automatically include in an LLM context window.

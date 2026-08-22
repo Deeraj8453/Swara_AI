@@ -1,7 +1,7 @@
 package com.swara.ai.domain.memory
 
 /**
- * Phase 53 — Memory Classification Types.
+ *  — Memory Classification Types.
  *
  * Swara's memory system is structured into distinct types and sensitivity levels.
  * These classifications drive:

@@ -11,7 +11,7 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 /**
- * Phase 2 — KMP Migration: Koin DI Modules
+ * Koin DI Modules
  * Replaces Hilt.
  */
 

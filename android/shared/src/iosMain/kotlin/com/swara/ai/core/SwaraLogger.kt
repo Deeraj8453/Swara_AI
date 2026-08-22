@@ -3,7 +3,7 @@ package com.swara.ai.core
 import platform.Foundation.NSLog
 
 /**
- * Phase 2 — KMP Logger (iOS actual)
+ *  — KMP Logger (iOS actual)
  */
 actual object SwaraLogger {
     actual fun v(tag: String, msg: String) { NSLog("VERBOSE [$tag] $msg") }

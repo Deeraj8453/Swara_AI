@@ -24,7 +24,7 @@ interface SettingsRepository {
     fun getWebSocketUrl(): Flow<String>
     suspend fun setWebSocketUrl(url: String)
     
-    // Phase 58: Persona
+    // Persona
     fun getActivePersonaId(): Flow<String>
     suspend fun setActivePersonaId(id: String)
 }

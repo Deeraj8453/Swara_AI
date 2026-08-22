@@ -8,7 +8,7 @@ import org.junit.Ignore
 import org.junit.Test
 
 /**
- * Phase 25 — Unit Tests: Tool implementations.
+ * Tool implementations.
  * These tests run on the JVM (no Android dependency) — all tools are pure Kotlin.
  */
 class CalculatorToolTest {

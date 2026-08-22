@@ -1,7 +1,7 @@
 package com.swara.ai.domain.tools
 
 /**
- * Phase 53 — Tool Risk Classification.
+ *  — Tool Risk Classification.
  *
  * Every [SwaraTool] declares its [ToolRiskLevel]. This determines:
  *   • Whether user confirmation is required before execution

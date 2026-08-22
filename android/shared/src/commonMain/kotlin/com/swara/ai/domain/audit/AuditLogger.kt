@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
- * Phase 53 — Production Audit Logger.
+ *  — Production Audit Logger.
  *
  * Records every significant AI action to the immutable [AuditEventEntity] store.
  * Logging is always fire-and-forget — it never blocks the main execution path.

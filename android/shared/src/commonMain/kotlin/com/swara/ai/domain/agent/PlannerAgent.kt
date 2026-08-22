@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.first
 import com.swara.ai.domain.repository.SettingsRepository
 
 /**
- * Phase 31 — Planner Agent.
+ *  — Planner Agent.
  *
  * Decomposes a user intent into an ordered list of [AgentStep]s by prompting the
  * AI router with a structured planning prompt. The response is parsed as a JSON plan.

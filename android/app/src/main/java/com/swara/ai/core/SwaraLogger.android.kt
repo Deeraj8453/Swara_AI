@@ -3,7 +3,7 @@ package com.swara.ai.core
 import android.util.Log
 
 /**
- * Phase 2 — KMP Logger (Android actual implementation)
+ *  — KMP Logger (Android actual implementation)
  *
  * Wraps android.util.Log. This file lives in the androidMain source set.
  * The iOS actual implementation will use NSLog/OSLog.

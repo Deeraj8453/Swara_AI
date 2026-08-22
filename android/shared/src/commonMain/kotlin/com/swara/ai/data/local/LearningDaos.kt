@@ -8,7 +8,7 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 38 — Learning Assistant Room DAOs
+//  — Learning Assistant Room DAOs
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Dao

@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 import com.swara.ai.domain.repository.SettingsRepository
 
 /**
- * Phase 31 — Tool Agent.
+ *  — Tool Agent.
  *
  * Executes [AgentStep]s that have a [AgentStep.toolName] by routing them
  * through the existing [ToolDispatcher]. Steps without a tool name are

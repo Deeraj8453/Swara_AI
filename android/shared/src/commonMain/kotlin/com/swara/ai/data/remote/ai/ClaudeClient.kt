@@ -18,7 +18,7 @@ import java.io.ByteArrayOutputStream
 import javax.inject.Named
 
 /**
- * Phase 30 — Anthropic Claude API client.
+ *  — Anthropic Claude API client.
  *
  * Uses the Messages API with streaming support.
  * Ref: https://docs.anthropic.com/en/api/messages

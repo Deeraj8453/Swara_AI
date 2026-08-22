@@ -21,7 +21,7 @@ sealed class BiometricResult {
 }
 
 /**
- * Phase 47 — BiometricAuthManager
+ *  — BiometricAuthManager
  *
  * Wraps the AndroidX [BiometricPrompt] API into a clean suspend function,
  * eliminating callback boilerplate from the call site.

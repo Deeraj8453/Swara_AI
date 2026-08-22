@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Phase 56 — Proactive AI Background Worker.
+ *  — Proactive AI Background Worker.
  *
  * Runs periodically to evaluate the user's context and decide if Swara should
  * push an intelligent suggestion. Implements a rate-limiter to prevent notification spam.

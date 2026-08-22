@@ -1,7 +1,7 @@
 package com.swara.ai.domain.vision
 
 /**
- * Phase 54 — Screen Understanding.
+ *  — Screen Understanding.
  *
  * Represents a single UI element on the screen (e.g. a button, text field).
  * Extracted via AccessibilityService.

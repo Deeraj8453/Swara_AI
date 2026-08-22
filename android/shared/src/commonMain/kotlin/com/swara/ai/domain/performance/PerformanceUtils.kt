@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 48 — BatteryOptimizer
+//  — BatteryOptimizer
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -45,7 +45,7 @@ class BatteryOptimizer () {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 48 — MemoryPressureMonitor
+//  — MemoryPressureMonitor
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -76,7 +76,7 @@ class MemoryPressureMonitor () : ComponentCallbacks2 {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 48 — ImageCache
+//  — ImageCache
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**

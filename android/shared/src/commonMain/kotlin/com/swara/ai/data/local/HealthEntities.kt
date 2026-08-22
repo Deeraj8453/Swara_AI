@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 39 — Health & Fitness Room Entity + DAO
+//  — Health & Fitness Room Entity + DAO
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Tracks daily habits (water, workout, meditation, etc.). */

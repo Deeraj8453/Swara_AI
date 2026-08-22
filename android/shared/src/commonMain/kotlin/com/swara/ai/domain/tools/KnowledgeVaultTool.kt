@@ -5,7 +5,7 @@ import com.swara.ai.domain.repository.MemoryRepository
 import kotlinx.coroutines.flow.firstOrNull
 
 /**
- * Phase 55 — Knowledge Vault (RAG) Tool.
+ *  — Knowledge Vault (RAG) Tool.
  * 
  * Allows the PlannerAgent to interact with the user's long-term memory via Semantic Search.
  */

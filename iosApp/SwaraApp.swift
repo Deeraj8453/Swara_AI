@@ -1,7 +1,7 @@
 import SwiftUI
 
 /**
- * Phase 2 — Swara iOS App Entry Point
+ *  — Swara iOS App Entry Point
  *
  * This file is the Xcode project entry point. The shared Kotlin business
  * logic is compiled to an XCFramework (SwaraShared.xcframework) and imported

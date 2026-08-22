@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 53 — Audit System
+//  — Audit System
 //
 // Every AI action that involves a tool execution (MEDIUM risk or above) is
 // recorded as an immutable AuditEvent. This gives the user full transparency

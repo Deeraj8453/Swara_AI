@@ -3,7 +3,7 @@ package com.swara.ai.core
 import platform.UIKit.UIDevice
 
 /**
- * Phase 2 — SwaraPlatform (iOS actual)
+ *  — SwaraPlatform (iOS actual)
  */
 actual object SwaraPlatform {
     actual val name: String

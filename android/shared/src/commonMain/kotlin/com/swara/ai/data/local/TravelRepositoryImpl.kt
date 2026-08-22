@@ -12,7 +12,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Phase 40 — Room-backed implementation of [TravelRepository].
+ * backed implementation of [TravelRepository].
  *
  * Complex nested data (itinerary, packing list) is serialised to JSON
  * stored in a single column — simpler than junction tables for data that

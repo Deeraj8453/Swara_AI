@@ -26,7 +26,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Phase 24 — Google Play Billing integration.
+ *  — Google Play Billing integration.
  *
  * Plans:
  *   • swara_pro_monthly   — Pro monthly subscription

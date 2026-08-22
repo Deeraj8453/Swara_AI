@@ -1,7 +1,7 @@
 package com.swara.ai.core
 
 /**
- * Phase 2 — KMP Logger (expect declaration)
+ *  — KMP Logger (expect declaration)
  *
  * This interface is declared in the shared module. Each target platform
  * provides a concrete `actual` implementation:

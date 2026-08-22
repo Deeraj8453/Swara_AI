@@ -1,5 +1,5 @@
 import SwiftUI
-// Phase 2: Once Compose Multiplatform is integrated, this view will be replaced
+// Once Compose Multiplatform is integrated, this view will be replaced
 // with ComposeView wrapping the shared ChatScreen composable.
 
 /**

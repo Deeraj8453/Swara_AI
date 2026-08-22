@@ -1,7 +1,7 @@
 package com.swara.ai.core
 
 /**
- * Phase 2 — KMP Platform Abstraction
+ *  — KMP Platform Abstraction
  *
  * Shared code can call SwaraPlatform.name or SwaraPlatform.isDebug
  * without importing any Android or iOS SDKs.

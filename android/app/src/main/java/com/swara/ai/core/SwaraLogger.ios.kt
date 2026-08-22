@@ -1,7 +1,7 @@
 package com.swara.ai.core
 
 /**
- * Phase 2 — KMP Logger (iOS actual implementation)
+ *  — KMP Logger (iOS actual implementation)
  *
  * This file lives in the iosMain source set.
  * NSLog is bridged from Kotlin via the Kotlin/Native stdlib.

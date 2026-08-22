@@ -18,7 +18,7 @@ import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
 
 /**
- * Phase 39 — Periodic WorkManager worker that fires a water-drinking reminder
+ * drinking reminder
  * every 2 hours (configurable). Uses a heads-up notification with no internet
  * required — entirely offline.
  */

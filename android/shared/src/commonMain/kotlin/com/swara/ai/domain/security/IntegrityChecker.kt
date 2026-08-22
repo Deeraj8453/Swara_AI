@@ -8,7 +8,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Phase 47 — IntegrityChecker
+ *  — IntegrityChecker
  *
  * Wraps the Google Play Integrity API to verify that:
  *   1. The app is genuine (not tampered with).

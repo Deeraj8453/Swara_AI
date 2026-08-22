@@ -28,7 +28,7 @@ class GmailTool (
         "required" to listOf("action")
     )
     
-    // Reading emails is highly sensitive. Requires user confirmation per Phase 53 RiskEngine!
+    // Reading emails is highly sensitive. Requires user confirmation per  RiskEngine!
     override val riskLevel = ToolRiskLevel.HIGH
 
     override suspend fun execute(args: Map<String, String>): String {

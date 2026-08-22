@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 41 — Smart Home domain models & provider interface
+//  — Smart Home domain models & provider interface
 // ─────────────────────────────────────────────────────────────────────────────
 
 enum class DeviceType { LIGHT, THERMOSTAT, LOCK, PLUG, CAMERA, SPEAKER, FAN, TV }

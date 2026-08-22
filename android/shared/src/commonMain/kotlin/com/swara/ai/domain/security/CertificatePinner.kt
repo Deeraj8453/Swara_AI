@@ -4,7 +4,7 @@ import okhttp3.CertificatePinner
 import okhttp3.OkHttpClient
 
 /**
- * Phase 47 — CertificatePinner
+ *  — CertificatePinner
  *
  * Provides an [OkHttpClient] configured with certificate pinning for the
  * Swara backend API. Prevents man-in-the-middle (MITM) attacks even if a

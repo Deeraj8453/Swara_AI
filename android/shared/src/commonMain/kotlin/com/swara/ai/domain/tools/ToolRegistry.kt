@@ -4,7 +4,7 @@ import android.util.Log
 import org.json.JSONObject
 
 /**
- * Phase 19 — Plugin Registry.
+ *  — Plugin Registry.
  *
  * Central registry for all [SwaraTool] implementations.
  * Tools are registered at startup. The [ToolDispatcher] calls this to
@@ -68,7 +68,7 @@ class ToolRegistry (
 /**
  * Parses the AI token stream for [TOOL_CALL:{...}] blocks and executes them.
  *
- * Phase 53 upgrade: all tool calls now flow through [ToolRiskEngine] before
+ * all tool calls now flow through [ToolRiskEngine] before
  * execution. HIGH/CRITICAL risk tools suspend until the user confirms.
  *
  * Returns the same tokens with any TOOL_CALL blocks replaced by their results,

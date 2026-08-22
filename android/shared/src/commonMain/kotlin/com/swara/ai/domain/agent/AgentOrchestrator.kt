@@ -16,8 +16,8 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Phase 31 — Agent Orchestrator.
- * Phase 53 upgrade — Security hardened entry point.
+ *  — Agent Orchestrator.
+ *  upgrade — Security hardened entry point.
  *
  * Security pipeline (runs BEFORE any AI model sees the input):
  *   1. [InputSanitizer]            — strip null bytes, control chars, homoglyphs

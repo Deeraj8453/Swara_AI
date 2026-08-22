@@ -3,7 +3,7 @@ package com.swara.ai.domain.learning
 import kotlinx.coroutines.flow.Flow
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 38 — Learning Assistant domain models & repository interface
+//  — Learning Assistant domain models & repository interface
 // ─────────────────────────────────────────────────────────────────────────────
 
 data class QuizQuestion(

@@ -1,8 +1,8 @@
 package com.swara.ai.domain.ai
 
 /**
- * Phase 30 — Domain models for AI request/response.
- * Phase 2 KMP Upgrade — Replaced android.graphics.Bitmap with ByteArray
+ *  — Domain models for AI request/response.
+ *  KMP Upgrade — Replaced android.graphics.Bitmap with ByteArray
  * so this file compiles for both Android and iOS targets.
  *
  * These are provider-agnostic. Each client adapter translates to the

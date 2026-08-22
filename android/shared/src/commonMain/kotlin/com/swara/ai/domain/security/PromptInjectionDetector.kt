@@ -3,7 +3,7 @@ package com.swara.ai.domain.security
 import android.util.Log
 
 /**
- * Phase 53 — Prompt Injection Detector.
+ *  — Prompt Injection Detector.
  *
  * Multi-layer defense against LLM prompt injection attacks. Uses pattern matching,
  * heuristic scoring, and structural analysis to classify inputs.

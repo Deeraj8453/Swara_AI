@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Phase 33 — Vision Pipeline.
+ *  — Vision Pipeline.
  *
  * Orchestrates the full image understanding pipeline:
  *   CameraX frame / Gallery Bitmap

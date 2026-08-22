@@ -8,7 +8,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Centralised analytics wrapper (Phase 22).
+ * Centralised analytics wrapper ().
  *
  * Wraps Firebase Analytics with a stable API so call sites are not coupled to
  * the Firebase SDK. Swap the underlying implementation without touching any

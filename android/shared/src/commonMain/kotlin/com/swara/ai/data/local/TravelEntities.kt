@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 40 — Travel Assistant Room entities + DAOs
+//  — Travel Assistant Room entities + DAOs
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Entity(tableName = "trip_plans")

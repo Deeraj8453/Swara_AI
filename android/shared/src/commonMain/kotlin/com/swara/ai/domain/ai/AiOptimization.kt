@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import java.security.MessageDigest
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 49 — AI Optimization: PromptOptimizer, ResponseRanker,
+// PromptOptimizer, ResponseRanker,
 //            AiResponseCache (in-memory + Room), AdaptiveRouter
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -205,7 +205,7 @@ class AiResponseCache (
 // ── AdaptiveRouter ────────────────────────────────────────────────────────────
 
 /**
- * Phase 53 — Multi-Provider Adaptive AI Router.
+ * Provider Adaptive AI Router.
  *
  * Routes each request to the optimal AI provider based on:
  *   1. Query type (simple / complex / vision / coding / translation)

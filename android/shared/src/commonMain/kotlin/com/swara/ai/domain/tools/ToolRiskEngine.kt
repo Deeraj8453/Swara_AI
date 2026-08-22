@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 /**
- * Phase 53 — Tool Risk Engine.
+ *  — Tool Risk Engine.
  *
  * Central enforcement point for tool execution safety. Sits between the
  * [AgentOrchestrator] and actual tool execution.

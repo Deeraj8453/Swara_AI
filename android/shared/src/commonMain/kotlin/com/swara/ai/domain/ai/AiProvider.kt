@@ -1,7 +1,7 @@
 package com.swara.ai.domain.ai
 
 /**
- * Phase 30 — AI Provider enumeration.
+ *  — AI Provider enumeration.
  *
  * Each provider has a unique [id] used for logging, cost tracking, and routing decisions.
  * [supportsStreaming] reflects whether the provider emits token-by-token SSE/WS responses.

@@ -5,7 +5,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /**
- * Phase 32 — Voice Activity Detector (VAD).
+ *  — Voice Activity Detector (VAD).
  *
  * Energy-based VAD with adaptive noise floor tracking.
  *

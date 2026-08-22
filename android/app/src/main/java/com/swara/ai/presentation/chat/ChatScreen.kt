@@ -129,7 +129,7 @@ fun ChatScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Phase 58: Persona Selection Row
+            // Persona Selection Row
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()

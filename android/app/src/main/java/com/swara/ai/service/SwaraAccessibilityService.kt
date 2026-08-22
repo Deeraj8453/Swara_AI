@@ -11,7 +11,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * Phase 54 — Screen Understanding.
+ *  — Screen Understanding.
  *
  * Extracts the current UI hierarchy when the screen changes.
  * Pushes the structured [ScreenContextNode] tree to [ScreenContextManager].

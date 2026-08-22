@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Phase 53 — Voice Privacy Manager.
+ *  — Voice Privacy Manager.
  *
  * Manages the microphone listening state and surfaces it to the UI as a
  * real-time StateFlow. This ensures the user always knows when Swara

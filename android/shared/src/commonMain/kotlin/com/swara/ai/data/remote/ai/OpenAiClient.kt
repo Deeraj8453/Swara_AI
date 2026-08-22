@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Named
 
 /**
- * Phase 30 — OpenAI API client adapter.
+ *  — OpenAI API client adapter.
  *
  * Supports:
  *   • Chat completions with streaming (SSE)

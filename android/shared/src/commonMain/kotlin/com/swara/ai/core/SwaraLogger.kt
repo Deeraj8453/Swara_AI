@@ -1,7 +1,7 @@
 package com.swara.ai.core
 
 /**
- * Phase 2 — KMP Logger (shared expect declaration)
+ *  — KMP Logger (shared expect declaration)
  * Android actual: android.util.Log
  * iOS actual: platform.Foundation.NSLog
  */

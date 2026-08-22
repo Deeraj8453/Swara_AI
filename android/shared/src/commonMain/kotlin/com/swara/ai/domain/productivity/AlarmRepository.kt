@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 /**
- * Manages alarm scheduling via [AlarmManager] (Phase 17).
+ * Manages alarm scheduling via [AlarmManager] ().
  *
  * Uses setExactAndAllowWhileIdle for battery-optimised precise alarms.
  * Each alarm fires a broadcast to [AlarmBroadcastReceiver] which posts a notification.

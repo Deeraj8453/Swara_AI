@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Phase 54 — Screen Understanding.
+ *  — Screen Understanding.
  *
  * Singleton manager to hold the latest UI node tree extracted by the AccessibilityService.
  * Other components (like AgentOrchestrator) can query this to build LLM prompts

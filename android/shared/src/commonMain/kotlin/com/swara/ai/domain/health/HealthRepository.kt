@@ -3,7 +3,7 @@ package com.swara.ai.domain.health
 import kotlinx.coroutines.flow.Flow
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 39 — Health & Fitness domain models & repository interface
+//  — Health & Fitness domain models & repository interface
 // ─────────────────────────────────────────────────────────────────────────────
 
 data class WorkoutPlan(

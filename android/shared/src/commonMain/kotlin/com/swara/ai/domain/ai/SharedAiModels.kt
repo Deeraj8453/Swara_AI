@@ -3,7 +3,7 @@ package com.swara.ai.domain.ai
 import kotlinx.serialization.Serializable
 
 /**
- * Phase 2 — KMP-compatible AI domain models.
+ * compatible AI domain models.
  * Replaces android-specific types with pure Kotlin equivalents.
  */
 

@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Phase 53 — Android 14/15 Compliant WakeWordReceiver.
+ *  — Android 14/15 Compliant WakeWordReceiver.
  *
  * IMPORTANT: Android 14+ (API 34) blocks starting microphone-type foreground
  * services from the background (e.g., from BOOT_COMPLETED). Attempting to call

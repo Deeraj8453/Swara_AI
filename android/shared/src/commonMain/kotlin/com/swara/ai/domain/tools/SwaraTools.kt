@@ -4,14 +4,14 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 19 — Plugin Contract
+//  — Plugin Contract
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * Base interface every Swara tool / plugin implements.
  * Tools are invoked when the AI response stream contains a [TOOL_CALL:{name,...}] block.
  *
- * Phase 53 upgrade: every tool declares its [riskLevel] and [auditPolicy].
+ * every tool declares its [riskLevel] and [auditPolicy].
  * Existing tools inherit safe defaults (LOW risk, no confirmation required).
  */
 interface SwaraTool {
@@ -38,7 +38,7 @@ interface SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 18 — Calculator Tool (offline)
+//  — Calculator Tool (offline)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CalculatorTool : SwaraTool {
@@ -374,7 +374,7 @@ class CurrencyTool : SwaraTool {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 1 - Web Search Tool (Google Scraper)
+// Web Search Tool (Google Scraper)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class WebSearchTool : SwaraTool {
@@ -436,7 +436,7 @@ class WebSearchTool : SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 1 - Smart Home Control (Mock)
+// Smart Home Control (Mock)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class SmartHomeTool : SwaraTool {
@@ -472,7 +472,7 @@ class SmartHomeTool : SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 1 - Document / Text Analysis
+// Document / Text Analysis
 // ─────────────────────────────────────────────────────────────────────────────
 
 class DocumentReadTool : SwaraTool {

@@ -15,7 +15,7 @@ import org.json.JSONObject
 import javax.inject.Named
 
 /**
- * Phase 30 — Ollama local LLM client.
+ *  — Ollama local LLM client.
  *
  * Connects to a locally-running Ollama server (default: http://localhost:11434).
  * Useful for:

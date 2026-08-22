@@ -9,7 +9,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Phase 47 — KeystoreManager
+ *  — KeystoreManager
  *
  * Provides authenticated AES-256-GCM encryption / decryption backed by the
  * Android Hardware-Backed Keystore.

@@ -3,7 +3,7 @@ package com.swara.ai.domain.travel
 import kotlinx.coroutines.flow.Flow
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 40 — Travel domain models & repository interface
+//  — Travel domain models & repository interface
 // ─────────────────────────────────────────────────────────────────────────────
 
 data class TripPlan(

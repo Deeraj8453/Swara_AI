@@ -7,7 +7,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 
 /**
- * Phase 21 — Root Detection Utility.
+ *  — Root Detection Utility.
  *
  * Checks multiple signals for a potentially compromised device.
  * No single check is definitive — a combination of signals is used.

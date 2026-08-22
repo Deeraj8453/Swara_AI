@@ -18,7 +18,7 @@ import java.io.ByteArrayOutputStream
 import javax.inject.Named
 
 /**
- * Phase 30 — Google Gemini API client.
+ *  — Google Gemini API client.
  *
  * Uses the Gemini REST API (generateContent + streamGenerateContent).
  * Supports:

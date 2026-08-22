@@ -13,7 +13,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Phase 38 — Room-backed implementation of [LearningRepository].
+ * backed implementation of [LearningRepository].
  *
  * Serialises complex nested data (questions, milestones) to JSON for
  * compact storage in a single Room column — avoiding over-normalisation
