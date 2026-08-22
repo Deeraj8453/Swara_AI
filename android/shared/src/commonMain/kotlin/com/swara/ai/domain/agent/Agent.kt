@@ -1,6 +1,7 @@
 package com.swara.ai.domain.agent
 
 import com.swara.ai.domain.ai.AiResponse
+import com.swara.ai.presentation.chat.generateMessageId
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -32,14 +33,14 @@ data class AgentStep(
 )
 
 data class AgentTask(
-    val id: String = java.util.UUID.randomUUID().toString(),
+    val id: String = generateMessageId(),
     val intent: String,                    // original user intent
     val conversationContext: List<String> = emptyList(), // previous messages
     val steps: MutableList<AgentStep> = mutableListOf(),
     val executionHistory: MutableList<String> = mutableListOf(), // ReAct observation trace
     var state: AgentState = AgentState.IDLE,
     var finalResult: String? = null,
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     var completedAt: Long? = null
 ) {
     val isComplete: Boolean get() = state == AgentState.DONE || state == AgentState.FAILED

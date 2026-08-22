@@ -1,81 +1,30 @@
 import SwiftUI
-// Once Compose Multiplatform is integrated, this view will be replaced
-// with ComposeView wrapping the shared ChatScreen composable.
+import shared
 
 /**
  * ContentView.swift
+ *
+ * Hosts the shared Compose Multiplatform ChatScreen via ComposeUIViewController.
+ * The shared KMP module exposes MainViewController(presenter:) from iosMain.
  */
-struct ContentView: View {
-    @State private var message = ""
-    @State private var response = "Hi! I am Swara AI. Tap Send to talk to me."
+struct ContentView: UIViewControllerRepresentable {
 
-    var body: some View {
-        ZStack {
-            // Background gradient
-            LinearGradient(
-                colors: [Color(red: 0.05, green: 0.05, blue: 0.12), Color(red: 0.1, green: 0.05, blue: 0.2)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                // Top bar
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Swara AI")
-                            .font(.title2.bold())
-                            .foregroundColor(.white)
-                        Text("iOS • KMP Bridge Active")
-                            .font(.caption)
-                            .foregroundColor(Color(red: 1.0, green: 0.65, blue: 0.0))
-                    }
-                    Spacer()
-                }
-                .padding()
-                .background(.ultraThinMaterial)
-
-                Spacer()
-
-                // Response bubble
-                HStack {
-                    Text(response)
-                        .padding()
-                        .background(.ultraThinMaterial)
-                        .cornerRadius(16)
-                        .foregroundColor(.white)
-                    Spacer()
-                }
-                .padding()
-
-                Spacer()
-
-                // Input bar
-                HStack(spacing: 12) {
-                    TextField("Message Swara…", text: $message)
-                        .textFieldStyle(.plain)
-                        .padding(12)
-                        .background(Color.white.opacity(0.1))
-                        .cornerRadius(20)
-                        .foregroundColor(.white)
-                        .tint(Color(red: 1.0, green: 0.65, blue: 0.0))
-
-                    Button(action: sendMessage) {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 36))
-                            .foregroundColor(Color(red: 1.0, green: 0.65, blue: 0.0))
-                    }
-                    .disabled(message.isEmpty)
-                }
-                .padding()
-                .background(.ultraThinMaterial)
-            }
-        }
+    func makeUIViewController(context: Context) -> UIViewController {
+        // Initialize KMP/Koin and get the presenter from the shared DI graph.
+        // TODO: wire Koin iOS module to provide ChatPresenter.
+        // For now, a placeholder ChatPresenter is used.
+        //
+        // Replace with:
+        //   return MainViewControllerKt.MainViewController(presenter: KoinIosModule.chatPresenter)
+        return UIViewController() // placeholder until Koin iOS is wired
     }
 
-    func sendMessage() {
-        // TODO: Bridge to KMP AgentOrchestrator via shared framework
-        response = "iOS ↔ KMP bridge is being set up. Your message: '\(message)'"
-        message = ""
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+struct ContentViewWrapper: View {
+    var body: some View {
+        ContentView()
+            .ignoresSafeArea()
     }
 }

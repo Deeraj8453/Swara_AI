@@ -6,7 +6,7 @@ import com.swara.ai.domain.tools.ToolDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
-import java.util.concurrent.ConcurrentHashMap
+
 import com.swara.ai.domain.repository.SettingsRepository
 
 /**
@@ -25,7 +25,7 @@ class ToolAgent (
     }
 
     override val name = "ToolAgent"
-    private val cancelFlags = ConcurrentHashMap<String, Boolean>()
+    private val cancelFlags = mutableMapOf<String, Boolean>()
 
     override suspend fun canHandle(intent: String): Boolean = true
 

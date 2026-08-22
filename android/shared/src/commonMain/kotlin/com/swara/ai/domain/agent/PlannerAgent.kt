@@ -9,9 +9,18 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.cancelAndJoin
+
 import kotlinx.coroutines.flow.first
 import com.swara.ai.domain.repository.SettingsRepository
 
@@ -61,7 +70,8 @@ Rules:
     }
 
     override val name = "PlannerAgent"
-    private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val activeJobsMutex = Mutex()
+    private val activeJobs = mutableMapOf<String, Job>()
 
     override suspend fun canHandle(intent: String): Boolean = true // planner handles everything
 
@@ -161,8 +171,7 @@ Rules:
     }
 
     override suspend fun cancel(taskId: String) {
-        activeJobs[taskId]?.cancelAndJoin()
-        activeJobs.remove(taskId)
+        activeJobsMutex.withLock { activeJobs.remove(taskId) }?.cancelAndJoin()
     }
 
     data class ParsedPlan(
@@ -189,28 +198,37 @@ Rules:
             raw.substring(jsonStart, jsonEnd + 1)
         } else raw
 
-        val obj = JSONObject(jsonStr)
+        val obj = try {
+            Json { ignoreUnknownKeys = true }.parseToJsonElement(jsonStr).jsonObject
+        } catch (e: Exception) {
+            SwaraLogger.e(TAG, "Failed to parse json: $jsonStr", e)
+            JsonObject(emptyMap())
+        }
         
         var step: ParsedStep? = null
-        if (obj.has("step") && !obj.isNull("step")) {
-            val stepObj = obj.getJSONObject("step")
-            val inputObj = stepObj.optJSONObject("input") ?: JSONObject()
+        if (obj.containsKey("step") && obj["step"] !is kotlinx.serialization.json.JsonNull) {
+            val stepObj = obj["step"]?.jsonObject
+            val inputObj = stepObj?.get("input")?.jsonObject
             val inputMap = mutableMapOf<String, String>()
-            inputObj.keys().forEach { k -> inputMap[k] = inputObj.getString(k) }
-            step = ParsedStep(
-                description = stepObj.getString("description"),
-                toolName = stepObj.optString("tool").takeIf { it.isNotBlank() && it != "null" },
-                input = inputMap
-            )
+            inputObj?.keys?.forEach { k -> 
+                inputMap[k] = inputObj[k]?.jsonPrimitive?.content ?: "" 
+            }
+            if (stepObj != null) {
+                step = ParsedStep(
+                    description = stepObj["description"]?.jsonPrimitive?.content ?: "",
+                    toolName = stepObj["tool"]?.jsonPrimitive?.contentOrNull.takeIf { it?.isNotBlank() == true && it != "null" },
+                    input = inputMap
+                )
+            }
         }
 
         return ParsedPlan(
-            thought = obj.optString("thought").takeIf { it.isNotBlank() },
+            thought = obj["thought"]?.jsonPrimitive?.contentOrNull.takeIf { it?.isNotBlank() == true },
             step = step,
-            isComplete = obj.optBoolean("is_complete", false),
-            finalAnswer = obj.optString("final_answer").takeIf { it.isNotBlank() && it != "null" },
-            requiresClarification = obj.optBoolean("requires_clarification", false),
-            clarificationQuestion = obj.optString("clarification_question").takeIf { it.isNotBlank() && it != "null" }
+            isComplete = obj["is_complete"]?.jsonPrimitive?.booleanOrNull ?: false,
+            finalAnswer = obj["final_answer"]?.jsonPrimitive?.contentOrNull.takeIf { it?.isNotBlank() == true && it != "null" },
+            requiresClarification = obj["requires_clarification"]?.jsonPrimitive?.booleanOrNull ?: false,
+            clarificationQuestion = obj["clarification_question"]?.jsonPrimitive?.contentOrNull.takeIf { it?.isNotBlank() == true && it != "null" }
         )
     }
 }

@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "com.swara.ai.shared-release-42:/drawable-v21/notification_action_background.xml",
+        "source": "com.swara.ai.shared-core-1.12.0-5:/drawable-v21/notification_action_background.xml"
+    }
+]

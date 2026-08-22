@@ -13,7 +13,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * AgentOrchestrator.kt
@@ -39,7 +40,8 @@ class AgentOrchestrator (
     val events = _events.asSharedFlow()
 
     /** Active tasks: taskId → Job */
-    private val activeTasks = ConcurrentHashMap<String, Job>()
+    private val tasksMutex = Mutex()
+    private val activeTasks = mutableMapOf<String, Job>()
 
     /**
      * Submit a user intent for agent processing.
@@ -157,8 +159,7 @@ class AgentOrchestrator (
 
     /** Cancel a running task by ID */
     suspend fun cancel(taskId: String) {
-        activeTasks[taskId]?.cancel()
-        activeTasks.remove(taskId)
+        tasksMutex.withLock { activeTasks.remove(taskId) }?.cancel()
         plannerAgent.cancel(taskId)
         toolAgent.cancel(taskId)
         SwaraLogger.i(TAG, "Cancelled task $taskId")
@@ -166,7 +167,8 @@ class AgentOrchestrator (
 
     /** Cancel all active tasks */
     suspend fun cancelAll() {
-        activeTasks.keys.toList().forEach { cancel(it) }
+        val ids = tasksMutex.withLock { activeTasks.keys.toList() }
+        ids.forEach { cancel(it) }
     }
 
     /** Returns true if any tasks are currently running */

@@ -1,6 +1,6 @@
 package com.swara.ai.data.remote
 
-import android.util.Log
+import com.swara.ai.core.SwaraLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,18 +20,12 @@ import org.json.JSONObject
 
 /**
  * SwaraWebSocketClient.kt
+ *
+ * Android (OkHttp) implementation of [SwaraNetworkClient].
  */
-sealed class WsEvent {
-    data class Token(val text: String) : WsEvent()
-    object TurnComplete : WsEvent()
-    data class Error(val message: String) : WsEvent()
-    object Reconnecting : WsEvent()
-    object Connected : WsEvent()
-}
-
-class SwaraWebSocketClient (
+class SwaraWebSocketClient(
     private val okHttpClient: OkHttpClient
-) {
+) : SwaraNetworkClient {
     companion object {
         private const val TAG = "SwaraWsClient"
         private const val HEARTBEAT_INTERVAL_MS = 25_000L
@@ -63,7 +57,7 @@ class SwaraWebSocketClient (
             put("auto_detect", autoDetect)
         }.toString()
         val sent = webSocket?.send(payload) ?: false
-        if (!sent) Log.w(TAG, "Message dropped — socket not open")
+        if (!sent) SwaraLogger.w(TAG, "Message dropped — socket not open")
     }
 
     /** Disconnect and stop reconnection loop. */
@@ -89,7 +83,7 @@ class SwaraWebSocketClient (
 
                 webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
                     override fun onOpen(ws: WebSocket, response: Response) {
-                        Log.i(TAG, "WebSocket connected")
+                        SwaraLogger.i(TAG, "WebSocket connected")
                         isConnected = true
                         reconnectAttempts = 0
                         _events.tryEmit(WsEvent.Connected)
@@ -116,13 +110,13 @@ class SwaraWebSocketClient (
                     }
 
                     override fun onClosed(ws: WebSocket, code: Int, reason: String) {
-                        Log.i(TAG, "WebSocket closed: $code $reason")
+                        SwaraLogger.i(TAG, "WebSocket closed: $code $reason")
                         isConnected = false
                         if (code != 1000) scheduleReconnect(url)
                     }
 
                     override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                        Log.e(TAG, "WebSocket failure: ${t.message}")
+                        SwaraLogger.e(TAG, "WebSocket failure: ${t.message}")
                         isConnected = false
                         _events.tryEmit(WsEvent.Error(t.message ?: "Connection failure"))
                         scheduleReconnect(url)
@@ -141,7 +135,7 @@ class SwaraWebSocketClient (
         scope.launch {
             val delay = (BASE_RECONNECT_DELAY_MS * (1 shl reconnectAttempts.coerceAtMost(5)))
                 .coerceAtMost(MAX_RECONNECT_DELAY_MS)
-            Log.d(TAG, "Reconnecting in ${delay}ms")
+            SwaraLogger.d(TAG, "Reconnecting in ${delay}ms")
             _events.tryEmit(WsEvent.Reconnecting)
             delay(delay)
             reconnectAttempts++

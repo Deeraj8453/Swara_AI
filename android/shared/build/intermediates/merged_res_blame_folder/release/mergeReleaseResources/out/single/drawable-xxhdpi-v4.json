@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "com.swara.ai.shared-release-42:/drawable-xxhdpi-v4/ic_call_answer_low.png",
+        "source": "com.swara.ai.shared-core-1.12.0-5:/drawable-xxhdpi-v4/ic_call_answer_low.png"
+    },
+    {
+        "merged": "com.swara.ai.shared-release-42:/drawable-xxhdpi-v4/ic_call_answer_video_low.png",
+        "source": "com.swara.ai.shared-core-1.12.0-5:/drawable-xxhdpi-v4/ic_call_answer_video_low.png"
+    },
+    {
+        "merged": "com.swara.ai.shared-release-42:/drawable-xxhdpi-v4/ic_call_answer.png",
+        "source": "com.swara.ai.shared-core-1.12.0-5:/drawable-xxhdpi-v4/ic_call_answer.png"
+    },
+    {
+        "merged": "com.swara.ai.shared-release-42:/drawable-xxhdpi-v4/ic_call_decline.png",
+        "source": "com.swara.ai.shared-core-1.12.0-5:/drawable-xxhdpi-v4/ic_call_decline.png"
+    },
+    {
+        "merged": "com.swara.ai.shared-release-42:/drawable-xxhdpi-v4/ic_call_answer_video.png",
+        "source": "com.swara.ai.shared-core-1.12.0-5:/drawable-xxhdpi-v4/ic_call_answer_video.png"
+    },
+    {
+        "merged": "com.swara.ai.shared-release-42:/drawable-xxhdpi-v4/ic_call_decline_low.png",
+        "source": "com.swara.ai.shared-core-1.12.0-5:/drawable-xxhdpi-v4/ic_call_decline_low.png"
+    }
+]
