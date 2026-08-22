@@ -2,10 +2,10 @@ package com.swara.ai.domain.system
 
 import android.content.Context
 import android.content.Intent
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 
 class ShareRepository (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     /**
  * ShareRepository.kt

@@ -7,7 +7,7 @@ import android.content.Intent
 import android.util.Log
 import com.swara.ai.data.local.AlarmEntity
 import com.swara.ai.data.local.UserDao
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -16,7 +16,7 @@ import java.util.Calendar
  * AlarmRepository.kt
  */
 class AlarmRepository (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     companion object {
         private const val TAG = "AlarmRepository"

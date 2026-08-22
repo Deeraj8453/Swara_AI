@@ -4,7 +4,7 @@ import com.google.gson.Gson
 import com.swara.ai.domain.ai.AiRequest
 import com.swara.ai.domain.ai.AiResponse
 import com.swara.ai.domain.ai.AiRouter
-import com.swara.ai.domain.ai.Message
+import com.swara.ai.domain.ai.ChatMessage
 import com.swara.ai.domain.ai.MessageRole
 import com.swara.ai.domain.ai.TaskType
 import com.swara.ai.domain.proactive.ProactiveContext
@@ -64,7 +64,7 @@ class ProactiveAgent (
         """.trimIndent()
 
         val request = AiRequest(
-            messages = listOf(Message(role = MessageRole.USER, content = contextStr)),
+            messages = listOf(ChatMessage(role = MessageRole.USER, content = contextStr)),
             systemPrompt = SYSTEM_PROMPT.trimIndent(),
             taskType = TaskType.ANALYSIS,
             temperature = 0.1f // low variance for logical decisions
@@ -77,7 +77,7 @@ class ProactiveAgent (
                 if (response is AiResponse.Complete) {
                     fullResponseText = response.fullText
                 } else if (response is AiResponse.ProviderError && !response.retryable) {
-                    return ProactiveDecision(false, reason = "AI Provider Error")
+                    throw IllegalStateException("AI Provider Error")
                 }
             }
         } catch (e: Exception) {

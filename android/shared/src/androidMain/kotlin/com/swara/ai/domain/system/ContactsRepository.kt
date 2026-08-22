@@ -3,10 +3,10 @@ package com.swara.ai.domain.system
 import android.content.Context
 import android.content.Intent
 import android.provider.ContactsContract
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 
 class ContactsRepository (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     /**
  * ContactsRepository.kt

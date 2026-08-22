@@ -12,9 +12,9 @@ import java.util.concurrent.TimeUnit
 /**
  * AuditLogger.kt
  */
-class AuditLogger (
+class AuditLoggerImpl (
     private val auditEventDao: AuditEventDao
-) {
+) : AuditLogger {
     companion object {
         private const val TAG = "AuditLogger"
         private val RETENTION_MS = TimeUnit.DAYS.toMillis(90)
@@ -27,24 +27,24 @@ class AuditLogger (
     }
 
     /**
-     * Records a tool execution event. Fire-and-forget — never blocks.
+     * Records a SwaraTool execution event. Fire-and-forget — never blocks.
      *
      * @param action     Human-readable description of what was attempted.
-     * @param toolName   Name of the tool that was invoked.
+     * @param toolName   Name of the SwaraTool that was invoked.
      * @param riskLevel  Risk level at time of execution.
      * @param confirmed  Whether user explicitly confirmed the action.
      * @param outcome    The result of the execution.
      * @param failureReason Optional failure message.
      * @param injectionScore Prompt injection score if applicable.
      */
-    fun log(
+    override fun log(
         action: String,
         toolName: String,
         riskLevel: ToolRiskLevel,
         confirmed: Boolean,
         outcome: AuditOutcome,
-        failureReason: String? = null,
-        injectionScore: Int = 0
+        failureReason: String?,
+        injectionScore: Int
     ) {
         scope.launch {
             try {
@@ -73,7 +73,7 @@ class AuditLogger (
     /**
      * Records a blocked prompt injection attempt.
      */
-    fun logInjectionAttempt(
+    override fun logInjectionAttempt(
         rawInput: String,
         injectionScore: Int,
         triggeredPatterns: List<String>

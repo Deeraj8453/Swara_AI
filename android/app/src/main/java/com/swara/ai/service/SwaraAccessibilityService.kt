@@ -7,17 +7,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.swara.ai.domain.vision.ScreenContextManager
 import com.swara.ai.domain.vision.ScreenContextNode
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
+import org.koin.android.ext.android.inject
 
 /**
  * SwaraAccessibilityService.kt
  */
-@AndroidEntryPoint
 class SwaraAccessibilityService : AccessibilityService() {
 
-    @Inject
-    lateinit var screenContextManager: ScreenContextManager
+    private val screenContextManager: ScreenContextManager by inject()
 
     companion object {
         private const val TAG = "SwaraAccessibility"

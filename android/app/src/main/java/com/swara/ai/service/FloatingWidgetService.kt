@@ -41,7 +41,7 @@ import com.swara.ai.domain.agent.AgentEvent
 import com.swara.ai.domain.agent.AgentOrchestrator
 import com.swara.ai.domain.voice.VoiceEngine
 import com.swara.ai.presentation.theme.SwaraTheme
-import dagger.hilt.android.AndroidEntryPoint
+import org.koin.android.ext.android.inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,11 +50,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-@AndroidEntryPoint
 class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
-    @Inject lateinit var voiceEngine: VoiceEngine
-    @Inject lateinit var agentOrchestrator: AgentOrchestrator
+    private val voiceEngine: VoiceEngine by inject()
+    private val agentOrchestrator: AgentOrchestrator by inject()
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
@@ -82,7 +81,7 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
             setViewTreeLifecycleOwner(this@FloatingWidgetService)
             setViewTreeSavedStateRegistryOwner(this@FloatingWidgetService)
             setContent {
-                SwaraTheme(dynamicColor = true) {
+                SwaraTheme {
                     FloatingWidgetUI()
                 }
             }

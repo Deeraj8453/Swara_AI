@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.service.WakeWordService
 import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -15,7 +14,7 @@ import kotlinx.coroutines.launch
  * WakeWordViewModel.kt
  */
 class WakeWordViewModel (
-    @ApplicationContext private val context: Context,
+    private val context: Context,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 

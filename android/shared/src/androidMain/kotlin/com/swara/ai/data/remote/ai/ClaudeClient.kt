@@ -144,12 +144,12 @@ class ClaudeClient (
         val arr = JSONArray()
         for (msg in request.messages) {
             if (msg.role == MessageRole.SYSTEM) continue // Claude uses top-level system param
-            val content: Any = if (msg.imageData != null) {
+            val content: Any = if (msg.imageBytes != null) {
                 JSONArray().apply {
                     put(JSONObject().put("type", "image").put("source", JSONObject()
                         .put("type", "base64")
                         .put("media_type", "image/jpeg")
-                        .put("data", bitmapToBase64(msg.imageData))))
+                        .put("data", android.util.Base64.encodeToString(msg.imageBytes, android.util.Base64.NO_WRAP))))
                     put(JSONObject().put("type", "text").put("text", msg.content))
                 }
             } else {

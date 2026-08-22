@@ -9,15 +9,15 @@ import kotlinx.coroutines.flow.firstOrNull
  */
 class KnowledgeVaultTool (
     private val memoryRepository: MemoryRepository
-) : Tool {
+) : SwaraTool {
     override val name = "knowledge_vault"
     override val description = """
-        Use this tool to save facts about the user or search their past memories using semantic search.
+        Use this SwaraTool to save facts about the user or search their past memories using semantic search.
         Actions:
         - "search": Provide a 'query' to search for past memories (e.g. "What is my favorite color?").
         - "save": Provide 'content' to remember a new fact (e.g. "My favorite color is blue").
     """.trimIndent()
-    override val parameters = mapOf(
+    private val parameters = mapOf(
         "type" to "object",
         "properties" to mapOf(
             "action" to mapOf(
@@ -35,6 +35,12 @@ class KnowledgeVaultTool (
             )
         ),
         "required" to listOf("action")
+    )
+    
+    override fun schema() = mapOf(
+        "name" to name,
+        "description" to description,
+        "parameters" to parameters
     )
     
     override val riskLevel = ToolRiskLevel.LOW

@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.kotlin.compose.compiler)
 }
 
 // Redirect build outputs outside OneDrive to prevent Windows sync-lock failures.
@@ -81,9 +82,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.11"
     }
     packaging {
         resources {
@@ -167,6 +165,9 @@ dependencies {
     // WorkManager — background task scheduling
     implementation(libs.work.runtime.ktx)
     implementation(libs.koin.workmanager)
+
+    // Shared KMP Module
+    implementation(project(":shared"))
 
     // ---- Testing ----
     testImplementation(libs.junit)

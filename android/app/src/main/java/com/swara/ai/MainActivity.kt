@@ -16,6 +16,9 @@ import com.swara.ai.presentation.theme.SwaraTheme
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
 
+import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.viewModel
+
 class MainActivity : ComponentActivity() {
 
     companion object {
@@ -26,11 +29,11 @@ class MainActivity : ComponentActivity() {
     }
 
     // Obtain a reference to ChatViewModel so we can relay wake word triggers.
-    // Using activityViewModels ensures the same instance as ChatScreen.
-    private val chatViewModel: ChatViewModel by viewModels()
+    // Using Koin viewModel ensures the same instance as ChatScreen.
+    private val chatViewModel: ChatViewModel by viewModel()
 
-    @Inject lateinit var billingRepository: BillingRepository
-    @Inject lateinit var systemIntentsRepository: SystemIntentsRepository
+    private val billingRepository: BillingRepository by inject()
+    private val systemIntentsRepository: SystemIntentsRepository by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

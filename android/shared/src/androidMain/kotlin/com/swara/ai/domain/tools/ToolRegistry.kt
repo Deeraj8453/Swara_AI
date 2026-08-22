@@ -45,9 +45,9 @@ class ToolRegistry (
 
 
 
-    fun register(tool: SwaraTool) {
-        tools[tool.name] = tool
-        Log.d(TAG, "Registered tool: ${tool.name}")
+    fun register(SwaraTool: SwaraTool) {
+        tools[SwaraTool.name] = SwaraTool
+        Log.d(TAG, "Registered SwaraTool: ${SwaraTool.name}")
     }
 
     fun getTool(name: String): SwaraTool? = tools[name]
@@ -61,17 +61,17 @@ class ToolRegistry (
 /**
  * Parses the AI token stream for [TOOL_CALL:{...}] blocks and executes them.
  *
- * all tool calls now flow through [ToolRiskEngine] before
+ * all SwaraTool calls now flow through [ToolRiskEngine] before
  * execution. HIGH/CRITICAL risk tools suspend until the user confirms.
  *
  * Returns the same tokens with any TOOL_CALL blocks replaced by their results,
  * so the final conversation text reads naturally.
  */
-class ToolDispatcher (
+class ToolDispatcherImpl (
     private val registry: ToolRegistry,
     private val riskEngine: ToolRiskEngine,
     private val auditLogger: com.swara.ai.domain.audit.AuditLogger
-) {
+) : ToolDispatcher {
     companion object {
         private const val TAG = "ToolDispatcher"
         private val TOOL_CALL_REGEX = Regex("""\\[TOOL_CALL:(\{.*?})]""", RegexOption.DOT_MATCHES_ALL)
@@ -82,7 +82,7 @@ class ToolDispatcher (
      * Finds all TOOL_CALL blocks, evaluates risk, executes if permitted,
      * and substitutes results inline.
      */
-    suspend fun processResponse(response: String): String {
+    override suspend fun processResponse(response: String): String {
         var result = response
         val matches = TOOL_CALL_REGEX.findAll(response).toList()
         if (matches.isEmpty()) return response
@@ -98,34 +98,34 @@ class ToolDispatcher (
                 val toolResult = execute(name, args)
                 result = result.replace(match.value, toolResult)
             } catch (e: Exception) {
-                Log.e(TAG, "Tool execution error: ${e.message}")
-                result = result.replace(match.value, "Tool error: ${e.localizedMessage}")
+                Log.e(TAG, "SwaraTool execution error: ${e.message}")
+                result = result.replace(match.value, "SwaraTool error: ${e.localizedMessage}")
             }
         }
         return result
     }
 
     /**
-     * Directly execute a tool by name (used by Agent Framework).
+     * Directly execute a SwaraTool by name (used by Agent Framework).
      * All calls flow through [ToolRiskEngine] for authorization.
      */
-    suspend fun execute(name: String, args: Map<String, String>): String {
-        val tool = registry.getTool(name)
-            ?: return "Unknown tool: $name".also { Log.w(TAG, "Tool not found: $name") }
+    override suspend fun execute(name: String, args: Map<String, String>): String {
+        val SwaraTool = registry.getTool(name)
+            ?: return "Unknown SwaraTool: $name".also { Log.w(TAG, "SwaraTool not found: $name") }
 
-        val description = "Execute tool '$name' with args: ${args.entries.take(3).joinToString { "${it.key}=${it.value.take(50)}" }}"
+        val description = "Execute SwaraTool '$name' with args: ${args.entries.take(3).joinToString { "${it.key}=${it.value.take(50)}" }}"
 
-        return when (val decision = riskEngine.evaluate(tool, args, description)) {
+        return when (val decision = riskEngine.evaluate(SwaraTool, args, description)) {
             is ExecutionDecision.Allow -> {
-                Log.d(TAG, "Executing tool: $name")
+                Log.d(TAG, "Executing SwaraTool: $name")
                 try {
-                    val result = tool.execute(args)
-                    if (tool.riskLevel.requiresAuditLog) {
+                    val result = SwaraTool.execute(args)
+                    if (SwaraTool.riskLevel.requiresAuditLog) {
                         auditLogger.log(
                             action = description,
                             toolName = name,
-                            riskLevel = tool.riskLevel,
-                            confirmed = tool.riskLevel.requiresConfirmation,
+                            riskLevel = SwaraTool.riskLevel,
+                            confirmed = SwaraTool.riskLevel.requiresConfirmation,
                             outcome = com.swara.ai.domain.audit.AuditOutcome.SUCCESS
                         )
                     }
@@ -134,16 +134,16 @@ class ToolDispatcher (
                     auditLogger.log(
                         action = description,
                         toolName = name,
-                        riskLevel = tool.riskLevel,
+                        riskLevel = SwaraTool.riskLevel,
                         confirmed = false,
                         outcome = com.swara.ai.domain.audit.AuditOutcome.FAILURE,
                         failureReason = e.message
                     )
-                    "Tool '$name' failed: ${e.localizedMessage}"
+                    "SwaraTool '$name' failed: ${e.localizedMessage}"
                 }
             }
             is ExecutionDecision.Deny -> {
-                Log.i(TAG, "Tool '$name' denied: ${decision.reason}")
+                Log.i(TAG, "SwaraTool '$name' denied: ${decision.reason}")
                 "Action cancelled: ${decision.reason}"
             }
         }

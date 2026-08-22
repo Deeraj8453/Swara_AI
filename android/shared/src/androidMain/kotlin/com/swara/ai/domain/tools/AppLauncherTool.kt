@@ -3,12 +3,12 @@ package com.swara.ai.domain.tools
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class AppLauncherTool (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) : SwaraTool {
 
     override val name = "launch_app"

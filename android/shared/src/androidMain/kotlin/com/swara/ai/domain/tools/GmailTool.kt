@@ -4,15 +4,15 @@ import com.swara.ai.domain.integration.GoogleWorkspaceIntegration
 
 class GmailTool (
     private val googleIntegration: GoogleWorkspaceIntegration
-) : Tool {
+) : SwaraTool {
     override val name = "gmail_read"
     override val description = """
-        Use this tool to read the user's recent emails from Gmail.
+        Use this SwaraTool to read the user's recent emails from Gmail.
         Requires Google Workspace to be connected.
         Actions:
         - "read_unread": Fetches the subjects and senders of recent unread emails.
     """.trimIndent()
-    override val parameters = mapOf(
+    private val parameters = mapOf(
         "type" to "object",
         "properties" to mapOf(
             "action" to mapOf(
@@ -28,6 +28,12 @@ class GmailTool (
         "required" to listOf("action")
     )
     
+    override fun schema() = mapOf(
+        "name" to name,
+        "description" to description,
+        "parameters" to parameters
+    )
+
     // Reading emails is highly sensitive. Requires user confirmation per  RiskEngine!
     override val riskLevel = ToolRiskLevel.HIGH
 

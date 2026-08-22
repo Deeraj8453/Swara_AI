@@ -18,7 +18,6 @@ import androidx.core.app.NotificationCompat
 import com.swara.ai.MainActivity
 import com.swara.ai.R
 import com.swara.ai.domain.voice.WakeWordDetector
-import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,12 +25,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+import org.koin.android.ext.android.inject
 
 /**
  * WakeWordService.kt
  */
-@AndroidEntryPoint
 class WakeWordService : Service() {
 
     companion object {
@@ -56,7 +54,7 @@ class WakeWordService : Service() {
         }
     }
 
-    @Inject lateinit var wakeWordDetector: WakeWordDetector
+    private val wakeWordDetector: WakeWordDetector by inject()
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + Job())
     private var audioRecord: AudioRecord? = null

@@ -13,7 +13,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +29,7 @@ import kotlin.coroutines.resume
  * BillingRepository.kt
  */
 class BillingRepository (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) : PurchasesUpdatedListener {
 
     companion object {

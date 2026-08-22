@@ -2,13 +2,13 @@ package com.swara.ai.domain.security
 
 import android.content.Context
 import android.util.Base64
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 
 /**
  * OAuthTokenManager.kt
  */
 class OAuthTokenManager (
-    @ApplicationContext private val context: Context,
+    private val context: Context,
     private val keystoreManager: KeystoreManager
 ) {
     companion object {

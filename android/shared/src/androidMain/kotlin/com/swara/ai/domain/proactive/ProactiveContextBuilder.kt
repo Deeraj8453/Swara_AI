@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import com.swara.ai.domain.system.CalendarRepository
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.flow.firstOrNull
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -19,7 +19,7 @@ data class ProactiveContext(
 )
 
 class ProactiveContextBuilder (
-    @ApplicationContext private val context: Context,
+    private val context: Context,
     private val calendarRepository: CalendarRepository
 ) {
     suspend fun buildContext(): ProactiveContext {

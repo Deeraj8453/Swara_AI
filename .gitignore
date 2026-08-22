@@ -4,10 +4,13 @@
 *.iml
 .DS_Store
 
-# Android
+# Android / Gradle
+.gradle/
+**/build/
 android/.gradle/
 android/build/
 android/app/build/
+android/shared/build/
 android/local.properties
 android/*.jks
 android/*.keystore

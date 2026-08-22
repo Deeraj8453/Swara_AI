@@ -25,7 +25,7 @@ class SwaraMetrics () {
         val avgTtsLatencyMs: Long = 0,       // Text-to-speech latency
         val avgTotalResponseMs: Long = 0,    // End-to-end response latency
         val aiErrorRatePct: Float = 0f,      // % of AI requests that errored
-        val toolFailureRatePct: Float = 0f,  // % of tool calls that failed
+        val toolFailureRatePct: Float = 0f,  // % of SwaraTool calls that failed
         val totalRequests: Long = 0,
         val totalTokensEstimate: Long = 0,
         val wsReconnects: Int = 0,

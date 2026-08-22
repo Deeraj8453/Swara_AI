@@ -1,7 +1,7 @@
 package com.swara.ai.domain.tools
 
 import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  — Plugin Contract
@@ -17,24 +17,24 @@ interface SwaraTool {
     /** Risk classification. Drives confirmation + biometric requirements. Default: LOW. */
     val riskLevel: ToolRiskLevel get() = ToolRiskLevel.LOW
 
-    /** Android permissions this tool requires (for pre-flight checks). */
+    /** Android permissions this SwaraTool requires (for pre-flight checks). */
     val requiredPermissions: List<String> get() = emptyList()
 
-    /** Audit policy for this tool's executions. */
+    /** Audit policy for this SwaraTool's executions. */
     val auditPolicy: AuditPolicy get() = AuditPolicy.NONE
 
-    /** JSON schema for the LLM to understand how to call this tool. */
+    /** JSON schema for the LLM to understand how to call this SwaraTool. */
     fun schema(): Map<String, Any>
 
     /**
-     * Execute the tool with [args] (key-value pairs from the parsed JSON call).
+     * Execute the SwaraTool with [args] (key-value pairs from the parsed JSON call).
      * Returns a plain-text result that is injected back into the conversation context.
      */
     suspend fun execute(args: Map<String, String>): String
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  — Calculator Tool (offline)
+//  — Calculator SwaraTool (offline)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CalculatorTool : SwaraTool {
@@ -129,7 +129,7 @@ class CalculatorTool : SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Unit Conversion Tool (offline)
+// Unit Conversion SwaraTool (offline)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class UnitConverterTool : SwaraTool {
@@ -205,7 +205,7 @@ class UnitConverterTool : SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Weather Tool — OpenWeatherMap (real API)
+// Weather SwaraTool — OpenWeatherMap (real API)
 // API key: OPENWEATHERMAP_API_KEY in .env.example
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -230,7 +230,7 @@ class WeatherTool(private val apiKey: String) : SwaraTool {
         val city = args["city"] ?: return "Error: city required"
         val units = args["units"] ?: "metric"
         if (apiKey.isBlank() || apiKey == "YOUR_OPENWEATHERMAP_KEY") {
-            return "Weather tool not configured. Set OPENWEATHERMAP_API_KEY."
+            return "Weather SwaraTool not configured. Set OPENWEATHERMAP_API_KEY."
         }
         return try {
             val url = "https://api.openweathermap.org/data/2.5/weather?q=${java.net.URLEncoder.encode(city, "UTF-8")}&units=$units&appid=$apiKey"
@@ -251,7 +251,7 @@ class WeatherTool(private val apiKey: String) : SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Wikipedia Tool (free API, no key)
+// Wikipedia SwaraTool (free API, no key)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class WikipediaTool : SwaraTool {
@@ -287,7 +287,7 @@ class WikipediaTool : SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Dictionary Tool (free DictionaryAPI.dev, no key)
+// Dictionary SwaraTool (free DictionaryAPI.dev, no key)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class DictionaryTool : SwaraTool {
@@ -327,7 +327,7 @@ class DictionaryTool : SwaraTool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Currency Conversion Tool (ExchangeRate-API, free tier, no key for basic)
+// Currency Conversion SwaraTool (ExchangeRate-API, free tier, no key for basic)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CurrencyTool : SwaraTool {
@@ -370,7 +370,7 @@ class CurrencyTool : SwaraTool {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-// Web Search Tool (Google Scraper)
+// Web Search SwaraTool (Google Scraper)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class WebSearchTool : SwaraTool {
@@ -439,9 +439,9 @@ class SmartHomeTool : SwaraTool {
     override val name = "smart_home"
     override val description = "Control smart home devices like lights, thermostats, and locks."
 
-    // This tool is considered HIGH risk because it affects the physical world.
+    // This SwaraTool is considered HIGH risk because it affects the physical world.
     override val riskLevel = ToolRiskLevel.HIGH
-    override val auditPolicy = AuditPolicy.ALWAYS
+    override val auditPolicy = AuditPolicy.FULL
 
     override fun schema() = mapOf(
         "name" to name,

@@ -7,7 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import androidx.core.app.NotificationCompat
-import com.swara.ai.MainActivity
+
 
 /**
  * AlarmBroadcastReceiver.kt
@@ -33,7 +33,7 @@ class AlarmBroadcastReceiver : BroadcastReceiver() {
 
         val openIntent = PendingIntent.getActivity(
             context, alarmId,
-            Intent(context, MainActivity::class.java),
+            context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
             PendingIntent.FLAG_IMMUTABLE
         )
 

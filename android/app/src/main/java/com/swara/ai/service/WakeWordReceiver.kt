@@ -10,20 +10,19 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.swara.ai.MainActivity
-import com.swara.ai.data.local.SettingsRepositoryImpl
-import dagger.hilt.android.AndroidEntryPoint
+import com.swara.ai.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * WakeWordReceiver.kt
  */
-@AndroidEntryPoint
-class WakeWordReceiver : BroadcastReceiver() {
+class WakeWordReceiver : BroadcastReceiver(), KoinComponent {
 
     companion object {
         private const val TAG = "WakeWordReceiver"
@@ -31,7 +30,7 @@ class WakeWordReceiver : BroadcastReceiver() {
         private const val NOTIFICATION_ID = 9001
     }
 
-    @Inject lateinit var settingsRepository: SettingsRepositoryImpl
+    private val settingsRepository: SettingsRepository by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

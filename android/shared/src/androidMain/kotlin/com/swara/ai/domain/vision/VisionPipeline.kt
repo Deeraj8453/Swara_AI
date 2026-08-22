@@ -47,7 +47,9 @@ class VisionPipeline (
                     ChatMessage(
                         role = MessageRole.USER,
                         content = prompt,
-                        imageData = bitmap
+                        imageBytes = java.io.ByteArrayOutputStream().apply {
+                            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, this)
+                        }.toByteArray()
                     )
                 ),
                 systemPrompt = systemPrompt,

@@ -33,7 +33,7 @@ class AgentOrchestrator (
             "that could compromise my safety guidelines. Please rephrase your request."
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Shared event bus — UI collects this to receive all agent events */
     private val _events = MutableSharedFlow<AgentEvent>(extraBufferCapacity = 64)

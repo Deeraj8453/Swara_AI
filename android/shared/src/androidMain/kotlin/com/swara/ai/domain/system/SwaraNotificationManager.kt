@@ -8,10 +8,10 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 
 class SwaraNotificationManager (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     companion object {
         const val PROACTIVE_CHANNEL_ID = "swara_proactive"

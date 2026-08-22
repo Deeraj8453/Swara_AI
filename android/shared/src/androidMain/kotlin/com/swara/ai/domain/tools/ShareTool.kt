@@ -2,12 +2,12 @@ package com.swara.ai.domain.tools
 
 import android.content.Context
 import android.content.Intent
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class ShareTool (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) : SwaraTool {
 
     override val name = "share_text"

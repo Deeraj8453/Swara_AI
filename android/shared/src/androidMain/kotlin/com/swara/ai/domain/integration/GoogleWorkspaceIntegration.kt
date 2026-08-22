@@ -4,12 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.swara.ai.domain.security.OAuthTokenManager
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class GoogleWorkspaceIntegration (
-    @ApplicationContext private val context: Context,
+    private val context: Context,
     private val tokenManager: OAuthTokenManager
 ) : ExternalIntegration {
 

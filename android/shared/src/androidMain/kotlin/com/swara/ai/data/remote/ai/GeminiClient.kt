@@ -146,11 +146,11 @@ class GeminiClient (
             }
             val parts = JSONArray()
             parts.put(JSONObject().put("text", msg.content))
-            if (msg.imageData != null) {
+            if (msg.imageBytes != null) {
                 parts.put(JSONObject()
                     .put("inlineData", JSONObject()
                         .put("mimeType", "image/jpeg")
-                        .put("data", bitmapToBase64(msg.imageData))))
+                        .put("data", android.util.Base64.encodeToString(msg.imageBytes, android.util.Base64.NO_WRAP))))
             }
             arr.put(JSONObject().put("role", role).put("parts", parts))
         }

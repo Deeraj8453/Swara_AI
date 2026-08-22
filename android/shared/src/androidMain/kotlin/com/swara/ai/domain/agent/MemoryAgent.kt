@@ -1,7 +1,7 @@
 package com.swara.ai.domain.agent
 
 import android.util.Log
-import com.swara.ai.data.local.MemoryType
+import com.swara.ai.domain.memory.MemoryType
 import com.swara.ai.domain.ai.*
 import com.swara.ai.domain.repository.MemoryRepository
 import kotlinx.coroutines.CoroutineScope

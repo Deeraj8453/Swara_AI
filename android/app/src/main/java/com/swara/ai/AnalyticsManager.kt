@@ -3,16 +3,12 @@ package com.swara.ai
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * AnalyticsManager.kt
  */
-@Singleton
-class AnalyticsManager @Inject constructor(
-    @ApplicationContext private val context: Context
+class AnalyticsManager (
+    private val context: Context
 ) {
     companion object {
         private const val TAG = "Analytics"

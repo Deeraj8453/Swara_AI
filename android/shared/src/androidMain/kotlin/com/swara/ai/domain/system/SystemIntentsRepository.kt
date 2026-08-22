@@ -4,10 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 
 class SystemIntentsRepository (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     /**
  * SystemIntentsRepository.kt

@@ -2,7 +2,7 @@ package com.swara.ai.domain.ai
 
 import android.content.Context
 import android.util.Log
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -26,7 +26,7 @@ data class FewShotExample(
 )
 
 class PromptManager (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     companion object {
         private const val TAG = "PromptManager"

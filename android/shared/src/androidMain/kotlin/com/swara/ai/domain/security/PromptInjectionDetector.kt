@@ -5,22 +5,15 @@ import android.util.Log
 /**
  * PromptInjectionDetector.kt
  */
-class PromptInjectionDetector () {
+class PromptInjectionDetectorImpl(
+    private val securityRules: List<String> = emptyList() // Optional dynamic rules
+) : PromptInjectionDetector {
 
     companion object {
         private const val TAG = "InjectionDetector"
         private const val SUSPICIOUS_THRESHOLD = 1
         private const val BLOCKED_THRESHOLD = 3
     }
-
-    enum class Verdict { SAFE, SUSPICIOUS, BLOCKED }
-
-    data class DetectionResult(
-        val verdict: Verdict,
-        val score: Int,
-        val triggeredPatterns: List<String>,
-        val sanitizedInput: String
-    )
 
     // ── High-confidence attack patterns (each scores 3) ────────────────────────
     private val blockedPatterns = listOf(
@@ -98,9 +91,9 @@ class PromptInjectionDetector () {
      * Analyzes [input] for prompt injection signals.
      *
      * @param input The sanitized (post-[InputSanitizer]) user text.
-     * @return A [DetectionResult] with verdict and diagnostics.
+     * @return A [PromptInjectionDetector.DetectionResult] with PromptInjectionDetector.Verdict and diagnostics.
      */
-    fun analyze(input: String): DetectionResult {
+    override fun analyze(input: String): PromptInjectionDetector.DetectionResult {
         var score = 0
         val triggeredPatterns = mutableListOf<String>()
 
@@ -126,19 +119,19 @@ class PromptInjectionDetector () {
         triggeredPatterns.addAll(structTriggers)
 
         val verdict = when {
-            score >= BLOCKED_THRESHOLD -> Verdict.BLOCKED
-            score >= SUSPICIOUS_THRESHOLD -> Verdict.SUSPICIOUS
-            else -> Verdict.SAFE
+            score >= BLOCKED_THRESHOLD -> PromptInjectionDetector.Verdict.BLOCKED
+            score >= SUSPICIOUS_THRESHOLD -> PromptInjectionDetector.Verdict.SUSPICIOUS
+            else -> PromptInjectionDetector.Verdict.SAFE
         }
 
-        if (verdict != Verdict.SAFE) {
+        if (verdict != PromptInjectionDetector.Verdict.SAFE) {
             Log.w(TAG, "Injection detection: $verdict (score=$score) triggers=$triggeredPatterns")
         }
 
         // For blocked inputs, replace content with a safe placeholder for logging
-        val safeForLog = if (verdict == Verdict.BLOCKED) "[BLOCKED_INPUT]" else input.take(100)
+        val safeForLog = if (verdict == PromptInjectionDetector.Verdict.BLOCKED) "[BLOCKED_INPUT]" else input.take(100)
 
-        return DetectionResult(
+        return PromptInjectionDetector.DetectionResult(
             verdict = verdict,
             score = score,
             triggeredPatterns = triggeredPatterns,

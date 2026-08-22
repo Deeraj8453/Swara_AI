@@ -6,10 +6,8 @@ import com.swara.ai.domain.repository.SettingsRepository
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import dagger.hilt.android.qualifiers.ApplicationContext
-
 class SettingsRepositoryImpl (
-    @ApplicationContext context: Context
+    context: Context
 ) : SettingsRepository {
 
     private val prefs: SharedPreferences = context.getSharedPreferences("swara_settings", Context.MODE_PRIVATE)

@@ -40,7 +40,7 @@ data class AgentTask(
     val executionHistory: MutableList<String> = mutableListOf(), // ReAct observation trace
     var state: AgentState = AgentState.IDLE,
     var finalResult: String? = null,
-    val createdAt: Long = currentTimeMillis(),
+    val createdAt: Long = com.swara.ai.domain.utils.currentTimeMillis(),
     var completedAt: Long? = null
 ) {
     val isComplete: Boolean get() = state == AgentState.DONE || state == AgentState.FAILED

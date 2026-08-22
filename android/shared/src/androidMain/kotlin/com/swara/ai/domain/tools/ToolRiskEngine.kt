@@ -43,22 +43,22 @@ class ToolRiskEngine (
     private val pendingConfirmations = ConcurrentHashMap<String, (Boolean) -> Unit>()
 
     /**
-     * Evaluates whether [tool] may be executed with [args].
+     * Evaluates whether [SwaraTool] may be executed with [args].
      *
      * @return [ExecutionDecision.Allow] if execution should proceed,
      *         [ExecutionDecision.Deny] if execution was blocked/denied.
      */
     suspend fun evaluate(
-        tool: SwaraTool,
+        SwaraTool: SwaraTool,
         args: Map<String, String>,
         actionDescription: String
     ): ExecutionDecision {
-        val risk = tool.riskLevel
+        val risk = SwaraTool.riskLevel
 
         return when (risk) {
             ToolRiskLevel.LOW -> {
                 // No confirmation needed, no audit entry for low-risk reads
-                Log.v(TAG, "LOW risk — executing ${tool.name} directly")
+                Log.v(TAG, "LOW risk — executing ${SwaraTool.name} directly")
                 ExecutionDecision.Allow
             }
 
@@ -66,24 +66,24 @@ class ToolRiskEngine (
                 // Log to audit but execute without blocking confirmation
                 auditLogger.log(
                     action = actionDescription,
-                    toolName = tool.name,
+                    toolName = SwaraTool.name,
                     riskLevel = risk,
                     confirmed = false,
                     outcome = AuditOutcome.SUCCESS // optimistic — will be updated by caller if it fails
                 )
-                Log.i(TAG, "MEDIUM risk — executing ${tool.name} with audit log")
+                Log.i(TAG, "MEDIUM risk — executing ${SwaraTool.name} with audit log")
                 ExecutionDecision.Allow
             }
 
             ToolRiskLevel.HIGH -> {
                 // Suspend until user explicitly confirms
-                val confirmed = awaitUserConfirmation(tool, args, actionDescription, risk)
+                val confirmed = awaitUserConfirmation(SwaraTool, args, actionDescription, risk)
                 if (confirmed) {
-                    auditLogger.log(action = actionDescription, toolName = tool.name, riskLevel = risk, confirmed = true, outcome = AuditOutcome.SUCCESS)
+                    auditLogger.log(action = actionDescription, toolName = SwaraTool.name, riskLevel = risk, confirmed = true, outcome = AuditOutcome.SUCCESS)
                     ExecutionDecision.Allow
                 } else {
-                    auditLogger.log(action = actionDescription, toolName = tool.name, riskLevel = risk, confirmed = false, outcome = AuditOutcome.DENIED)
-                    ExecutionDecision.Deny("User declined confirmation for HIGH risk action: ${tool.name}")
+                    auditLogger.log(action = actionDescription, toolName = SwaraTool.name, riskLevel = risk, confirmed = false, outcome = AuditOutcome.DENIED)
+                    ExecutionDecision.Deny("User declined confirmation for HIGH risk action: ${SwaraTool.name}")
                 }
             }
 
@@ -92,15 +92,15 @@ class ToolRiskEngine (
                 // The UI layer is responsible for triggering BiometricPrompt
                 // (which requires a FragmentActivity) before confirming.
                 val confirmed = awaitUserConfirmation(
-                    tool, args, actionDescription, risk, requiresBiometric = true
+                    SwaraTool, args, actionDescription, risk, requiresBiometric = true
                 )
                 if (confirmed) {
-                    auditLogger.log(action = actionDescription, toolName = tool.name, riskLevel = risk, confirmed = true, outcome = AuditOutcome.SUCCESS)
-                    Log.i(TAG, "CRITICAL action ${tool.name} authorized by user + biometric")
+                    auditLogger.log(action = actionDescription, toolName = SwaraTool.name, riskLevel = risk, confirmed = true, outcome = AuditOutcome.SUCCESS)
+                    Log.i(TAG, "CRITICAL action ${SwaraTool.name} authorized by user + biometric")
                     ExecutionDecision.Allow
                 } else {
-                    auditLogger.log(action = actionDescription, toolName = tool.name, riskLevel = risk, confirmed = false, outcome = AuditOutcome.DENIED)
-                    ExecutionDecision.Deny("User denied CRITICAL action: ${tool.name}")
+                    auditLogger.log(action = actionDescription, toolName = SwaraTool.name, riskLevel = risk, confirmed = false, outcome = AuditOutcome.DENIED)
+                    ExecutionDecision.Deny("User denied CRITICAL action: ${SwaraTool.name}")
                 }
             }
         }
@@ -118,7 +118,7 @@ class ToolRiskEngine (
     }
 
     private suspend fun awaitUserConfirmation(
-        tool: SwaraTool,
+        SwaraTool: SwaraTool,
         args: Map<String, String>,
         actionDescription: String,
         risk: ToolRiskLevel,
@@ -131,7 +131,7 @@ class ToolRiskEngine (
 
         val request = ConfirmationRequest(
             requestId = requestId,
-            toolName = tool.name,
+            toolName = SwaraTool.name,
             actionDescription = actionDescription,
             riskLevel = risk,
             args = args,
@@ -141,7 +141,7 @@ class ToolRiskEngine (
         // Emit to UI; non-blocking
         val emitted = _confirmationRequests.tryEmit(request)
         if (!emitted) {
-            Log.e(TAG, "ConfirmationRequest buffer full — auto-denying ${tool.name}")
+            Log.e(TAG, "ConfirmationRequest buffer full — auto-denying ${SwaraTool.name}")
             pendingConfirmations.remove(requestId)
             if (cont.isActive) cont.resume(false)
         }

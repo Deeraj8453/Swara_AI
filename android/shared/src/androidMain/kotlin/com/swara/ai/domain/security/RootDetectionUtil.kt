@@ -3,14 +3,14 @@ package com.swara.ai.domain.security
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import java.io.File
 
 /**
  * RootDetectionUtil.kt
  */
 class RootDetectionUtil (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     companion object {
         private const val TAG = "RootDetection"

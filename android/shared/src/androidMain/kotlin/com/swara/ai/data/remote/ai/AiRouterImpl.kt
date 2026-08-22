@@ -171,7 +171,8 @@ class AiRouterImpl (
     private fun getClient(provider: AiProvider, request: AiRequest): Flow<AiResponse> =
         when (provider) {
             AiProvider.GEMINI_FLASH,
-            AiProvider.GEMINI_PRO          -> geminiClient.chat(request.withProvider(provider))
+            AiProvider.GEMINI_PRO,
+            AiProvider.GEMINI_EMBEDDING    -> geminiClient.chat(request.withProvider(provider))
             AiProvider.OPENAI_GPT4O,
             AiProvider.OPENAI_GPT4O_MINI,
             AiProvider.OPENAI_O1           -> openAiClient.chat(request.withProvider(provider))

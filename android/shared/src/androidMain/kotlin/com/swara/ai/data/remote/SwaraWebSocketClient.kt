@@ -1,5 +1,7 @@
 package com.swara.ai.data.remote
 
+import android.util.Log
+
 import com.swara.ai.core.SwaraLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +36,7 @@ class SwaraWebSocketClient(
     }
 
     private val _events = MutableSharedFlow<WsEvent>(extraBufferCapacity = 64)
-    val events: Flow<WsEvent> = _events.asSharedFlow()
+    override val events: Flow<WsEvent> = _events.asSharedFlow()
 
     private var webSocket: WebSocket? = null
     private var connectionScope: CoroutineScope? = null
@@ -42,7 +44,7 @@ class SwaraWebSocketClient(
     private var reconnectAttempts = 0
 
     /** Connect (or reconnect) to [url]. Idempotent if already connected. */
-    fun connect(url: String) {
+    override fun connect(url: String) {
         if (isConnected) return
         connectionScope?.cancel()
         connectionScope = CoroutineScope(Dispatchers.IO + Job())
@@ -50,7 +52,7 @@ class SwaraWebSocketClient(
     }
 
     /** Send a chat message JSON frame. */
-    fun sendMessage(text: String, preferredLanguage: String = "en-US", autoDetect: Boolean = true) {
+    override fun sendMessage(text: String, preferredLanguage: String, autoDetect: Boolean) {
         val payload = JSONObject().apply {
             put("text", text)
             put("preferred_language", preferredLanguage)
@@ -61,7 +63,7 @@ class SwaraWebSocketClient(
     }
 
     /** Disconnect and stop reconnection loop. */
-    fun disconnect() {
+    override fun disconnect() {
         connectionScope?.cancel()
         connectionScope = null
         webSocket?.close(1000, "Client disconnect")

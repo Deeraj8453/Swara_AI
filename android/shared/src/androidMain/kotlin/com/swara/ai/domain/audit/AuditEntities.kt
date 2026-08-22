@@ -14,13 +14,13 @@ import java.util.UUID
 // ─────────────────────────────────────────────────────────────────────────────
 //  — Audit System
 //
-// Every AI action that involves a tool execution (MEDIUM risk or above) is
+// Every AI action that involves a SwaraTool execution (MEDIUM risk or above) is
 // recorded as an immutable AuditEvent. This gives the user full transparency
 // into what Swara has done on their behalf.
 //
 // Data stored per event:
 //   • Timestamp, user ID, device fingerprint
-//   • Action description and tool name
+//   • Action description and SwaraTool name
 //   • Risk level at time of execution
 //   • Whether user explicitly confirmed the action
 //   • Execution result (SUCCESS / FAILURE / DENIED)
@@ -35,14 +35,6 @@ import java.util.UUID
 /**
  * AuditEntities.kt
  */
-enum class AuditOutcome {
-    SUCCESS,    // Tool executed and completed normally
-    FAILURE,    // Tool threw an exception
-    DENIED,     // User declined confirmation
-    BLOCKED,    // Blocked by ToolRiskEngine (e.g., biometric failed, policy block)
-    INJECTED    // Input blocked by PromptInjectionDetector
-}
-
 /** Room entity for a single audit event. Immutable after insertion. */
 @Entity(tableName = "audit_events")
 data class AuditEventEntity(

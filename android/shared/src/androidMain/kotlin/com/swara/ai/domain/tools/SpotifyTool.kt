@@ -4,10 +4,10 @@ import com.swara.ai.domain.integration.SpotifyIntegration
 
 class SpotifyTool (
     private val spotifyIntegration: SpotifyIntegration
-) : Tool {
+) : SwaraTool {
     override val name = "spotify_control"
     override val description = """
-        Use this tool to control music playback on Spotify.
+        Use this SwaraTool to control music playback on Spotify.
         Requires Spotify to be connected.
         Actions:
         - "play": Starts or resumes playback.
@@ -15,7 +15,7 @@ class SpotifyTool (
         - "next": Skips to the next track.
         - "search": Searches for a track or playlist.
     """.trimIndent()
-    override val parameters = mapOf(
+    private val parameters = mapOf(
         "type" to "object",
         "properties" to mapOf(
             "action" to mapOf(
@@ -31,6 +31,12 @@ class SpotifyTool (
         "required" to listOf("action")
     )
     
+    override fun schema() = mapOf(
+        "name" to name,
+        "description" to description,
+        "parameters" to parameters
+    )
+
     // Low risk, Swara can play music without asking.
     override val riskLevel = ToolRiskLevel.LOW
 

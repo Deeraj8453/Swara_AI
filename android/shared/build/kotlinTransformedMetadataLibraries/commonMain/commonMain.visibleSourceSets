@@ -4,6 +4,7 @@ module org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3 => commonMain
 module org.jetbrains.compose.runtime:runtime:1.6.10 => commonMain
 module org.jetbrains.compose.foundation:foundation:1.6.10 => commonMain
 module org.jetbrains.compose.material3:material3:1.6.10 => commonMain
+module org.jetbrains.compose.material:material-icons-extended:1.6.10 => commonMain
 module org.jetbrains.compose.ui:ui:1.6.10 => commonMain
 module org.jetbrains.compose.components:components-resources:1.6.10 => blockingMain,commonMain
 module org.jetbrains.kotlinx:kotlinx-serialization-core:1.6.3 => commonMain

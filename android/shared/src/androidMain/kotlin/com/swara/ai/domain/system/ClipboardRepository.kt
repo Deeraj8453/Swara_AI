@@ -3,10 +3,10 @@ package com.swara.ai.domain.system
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 
 class ClipboardRepository (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
     private val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 

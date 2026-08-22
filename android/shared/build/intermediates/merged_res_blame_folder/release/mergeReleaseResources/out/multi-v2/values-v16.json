@@ -1,8 +1,27 @@
 {
     "logs": [
         {
-            "outputFile": "com.swara.ai.shared-mergeReleaseResources-40:/values-v16/values-v16.xml",
+            "outputFile": "com.swara.ai.shared-release-68:/values-v16/values-v16.xml",
             "map": [
+                {
+                    "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\b2983774c6eed255226d8ebf0673c270\\transformed\\appcompat-1.6.1\\res\\values-v16\\values-v16.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "5",
+                        "endColumns": "12",
+                        "endOffsets": "223"
+                    },
+                    "to": {
+                        "startLines": "3",
+                        "startColumns": "4",
+                        "startOffsets": "121",
+                        "endLines": "6",
+                        "endColumns": "12",
+                        "endOffsets": "289"
+                    }
+                },
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\2c0a443716f0afa9d28734f99361a23e\\transformed\\core-1.12.0\\res\\values-v16\\values-v16.xml",
                     "from": {
@@ -16,8 +35,27 @@
             ]
         },
         {
-            "outputFile": "com.swara.ai.shared-release-42:/values-v16/values-v16.xml",
+            "outputFile": "com.swara.ai.shared-mergeReleaseResources-66:/values-v16/values-v16.xml",
             "map": [
+                {
+                    "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\b2983774c6eed255226d8ebf0673c270\\transformed\\appcompat-1.6.1\\res\\values-v16\\values-v16.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "5",
+                        "endColumns": "12",
+                        "endOffsets": "223"
+                    },
+                    "to": {
+                        "startLines": "3",
+                        "startColumns": "4",
+                        "startOffsets": "121",
+                        "endLines": "6",
+                        "endColumns": "12",
+                        "endOffsets": "289"
+                    }
+                },
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\2c0a443716f0afa9d28734f99361a23e\\transformed\\core-1.12.0\\res\\values-v16\\values-v16.xml",
                     "from": {

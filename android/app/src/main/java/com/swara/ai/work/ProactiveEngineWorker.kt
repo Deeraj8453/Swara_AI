@@ -2,24 +2,20 @@ package com.swara.ai.work
 
 import android.content.Context
 import android.util.Log
-import androidx.hilt.work.HiltWorker
-import androidx.work.CoroutineWorker
-import androidx.work.WorkerParameters
 import com.swara.ai.domain.agent.ProactiveAgent
 import com.swara.ai.domain.proactive.ProactiveContextBuilder
 import com.swara.ai.domain.system.SwaraNotificationManager
-import dagger.assisted.Assisted
-import dagger.assisted.AssistedInject
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
  * ProactiveEngineWorker.kt
  */
-@HiltWorker
-class ProactiveEngineWorker @AssistedInject constructor(
-    @Assisted private val context: Context,
-    @Assisted params: WorkerParameters,
+class ProactiveEngineWorker (
+    context: Context,
+    params: WorkerParameters,
     private val contextBuilder: ProactiveContextBuilder,
     private val proactiveAgent: ProactiveAgent,
     private val notificationManager: SwaraNotificationManager

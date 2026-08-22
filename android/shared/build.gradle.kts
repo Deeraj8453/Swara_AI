@@ -39,6 +39,7 @@ kotlin {
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)
+            implementation(compose.materialIconsExtended)
             implementation(compose.ui)
             implementation(compose.components.resources)
         }
@@ -48,6 +49,37 @@ kotlin {
             implementation(libs.coroutines.android)
             // Compose preview tooling (Android only)
             implementation(compose.uiTooling)
+            // TFLite
+            implementation(libs.tflite)
+            implementation(libs.tflite.support)
+            // ML Kit for VisionEngine
+            implementation(libs.play.services.mlkit.text.recognition)
+            implementation(libs.mlkit.barcode.scanning)
+            // CameraX
+            implementation(libs.androidx.camera.core)
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
+            // Play Billing
+            implementation(libs.billing.ktx)
+            // Biometric
+            implementation(libs.androidx.biometric)
+            // OkHttp & Play Integrity
+            implementation(libs.okhttp)
+            implementation(libs.play.integrity)
+            // Room and WorkManager
+            implementation(libs.room.runtime)
+            implementation(libs.room.ktx)
+            implementation(libs.work.runtime.ktx)
+            // Datastore and Security
+            implementation("androidx.datastore:datastore-preferences:1.0.0")
+            implementation("androidx.security:security-crypto:1.1.0-alpha06")
+            // GSON, Retrofit, SSE, Coroutines Play Services, ML Kit
+            implementation(libs.retrofit.converter.gson)
+            implementation(libs.okhttp.sse)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.0")
+            implementation(libs.play.services.mlkit.text.recognition)
+            implementation(libs.mlkit.barcode.scanning)
         }
 
         iosMain.dependencies {

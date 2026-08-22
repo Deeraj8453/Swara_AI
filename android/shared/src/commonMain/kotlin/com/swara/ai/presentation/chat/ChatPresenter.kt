@@ -4,7 +4,7 @@ import com.swara.ai.domain.agent.AgentEvent
 import com.swara.ai.domain.agent.AgentOrchestrator
 import com.swara.ai.domain.agent.Persona
 import com.swara.ai.domain.agent.PersonaEngine
-import com.swara.ai.domain.repository.MemoryRepository
+import com.swara.ai.domain.repository.ChatMemoryRepository
 import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.domain.voice.VoiceEngine
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +30,7 @@ class ChatPresenter(
     private val settingsRepository: SettingsRepository,
     private val personaEngine: PersonaEngine,
     private val agentOrchestrator: AgentOrchestrator,
-    private val memoryRepository: MemoryRepository,
+    private val memoryRepository: ChatMemoryRepository,
     private val voiceEngine: VoiceEngine,
     scope: CoroutineScope? = null
 ) {

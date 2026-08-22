@@ -200,13 +200,13 @@ class OpenAiClient (
             arr.put(JSONObject().put("role", "system").put("content", it))
         }
         for (msg in request.messages) {
-            val content: Any = if (msg.imageData != null) {
+            val content: Any = if (msg.imageBytes != null) {
                 JSONArray().apply {
                     put(JSONObject().put("type", "text").put("text", msg.content))
                     put(JSONObject()
                         .put("type", "image_url")
                         .put("image_url", JSONObject()
-                            .put("url", "data:image/jpeg;base64,${bitmapToBase64(msg.imageData)}")
+                            .put("url", "data:image/jpeg;base64,${android.util.Base64.encodeToString(msg.imageBytes, android.util.Base64.NO_WRAP)}")
                             .put("detail", "auto")))
                 }
             } else {

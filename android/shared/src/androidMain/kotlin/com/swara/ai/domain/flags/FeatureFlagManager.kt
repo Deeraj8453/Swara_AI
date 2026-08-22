@@ -5,7 +5,7 @@ import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
-import dagger.hilt.android.qualifiers.ApplicationContext
+
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -15,7 +15,7 @@ private val Context.featureFlagStore by preferencesDataStore(name = "feature_fla
  * FeatureFlagManager.kt
  */
 class FeatureFlagManager (
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) {
 
     companion object {
@@ -61,7 +61,7 @@ class FeatureFlagManager (
         TOOL_RISK_ENGINE(
             key = "tool_risk_engine",
             defaultValue = true,
-            description = "Risk-based tool execution gating with user confirmation"
+            description = "Risk-based SwaraTool execution gating with user confirmation"
         ),
         PROMPT_INJECTION_DETECTION(
             key = "prompt_injection_detection",
