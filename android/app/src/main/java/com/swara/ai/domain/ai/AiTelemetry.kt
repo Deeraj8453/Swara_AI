@@ -9,8 +9,6 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 30 — AI Telemetry: token usage + cost tracking + latency monitoring.
@@ -69,8 +67,7 @@ interface AiUsageDao {
 // Telemetry recorder
 // ─────────────────────────────────────────────────────────────────────────────
 
-@Singleton
-class AiTelemetry @Inject constructor(
+class AiTelemetry (
     private val dao: AiUsageDao
 ) {
     companion object {

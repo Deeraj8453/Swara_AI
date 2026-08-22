@@ -8,8 +8,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private val Context.featureFlagStore by preferencesDataStore(name = "feature_flags")
 
@@ -30,8 +28,7 @@ private val Context.featureFlagStore by preferencesDataStore(name = "feature_fla
  * val isEnabled = featureFlagManager.isEnabled(FeatureFlag.WAKE_WORD_V2)
  * ```
  */
-@Singleton
-class FeatureFlagManager @Inject constructor(
+class FeatureFlagManager (
     @ApplicationContext private val context: Context
 ) {
 

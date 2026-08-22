@@ -15,7 +15,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import javax.inject.Inject
 import javax.inject.Named
 
 /**
@@ -30,7 +29,7 @@ import javax.inject.Named
  * Endpoint pattern:
  *   POST https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent
  */
-class GeminiClient @Inject constructor(
+class GeminiClient (
     private val httpClient: OkHttpClient,
     @Named("gemini_api_key") private val apiKey: String
 ) {
@@ -182,5 +181,42 @@ class GeminiClient @Inject constructor(
         val stream = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 85, stream)
         return Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+    }
+
+    suspend fun embed(text: String): Result<FloatArray> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) {
+            return@withContext Result.failure(Exception("Gemini API key not configured"))
+        }
+
+        val url = "$BASE_URL/text-embedding-004:embedContent?key=$apiKey"
+        
+        val body = JSONObject().apply {
+            put("model", "models/text-embedding-004")
+            put("content", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text))))
+        }
+
+        val httpRequest = Request.Builder()
+            .url(url)
+            .header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        try {
+            val response = httpClient.newCall(httpRequest).execute()
+            if (!response.isSuccessful) {
+                val errorBody = response.body?.string() ?: "Unknown error"
+                return@withContext Result.failure(Exception("HTTP ${response.code}: $errorBody"))
+            }
+
+            val json = JSONObject(response.body!!.string())
+            val values = json.getJSONObject("embedding").getJSONArray("values")
+            val floatArray = FloatArray(values.length())
+            for (i in 0 until values.length()) {
+                floatArray[i] = values.getDouble(i).toFloat()
+            }
+            Result.success(floatArray)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }

@@ -45,6 +45,7 @@ data class AgentTask(
     val intent: String,                    // original user intent
     val conversationContext: List<String> = emptyList(), // previous messages
     val steps: MutableList<AgentStep> = mutableListOf(),
+    val executionHistory: MutableList<String> = mutableListOf(), // ReAct observation trace
     var state: AgentState = AgentState.IDLE,
     var finalResult: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
@@ -59,6 +60,7 @@ data class AgentTask(
 
 sealed class AgentEvent {
     data class PlanCreated(val task: AgentTask) : AgentEvent()
+    data class Reasoning(val taskId: String, val thought: String) : AgentEvent() // Emitted for verbalization
     data class StepStarted(val taskId: String, val step: AgentStep) : AgentEvent()
     data class StepCompleted(val taskId: String, val step: AgentStep) : AgentEvent()
     data class StepFailed(val taskId: String, val step: AgentStep, val error: String) : AgentEvent()

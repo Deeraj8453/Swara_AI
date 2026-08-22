@@ -18,12 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 import dagger.hilt.android.qualifiers.ApplicationContext
 
-@Singleton
-class VoiceEngine @Inject constructor(
+class VoiceEngine (
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository
 ) : RecognitionListener, TextToSpeech.OnInitListener {

@@ -33,7 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.hilt.navigation.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
@@ -43,7 +43,7 @@ import com.google.accompanist.permissions.rememberPermissionState
 @Composable
 fun WakeWordSettingsScreen(
     onNavigateBack: () -> Unit,
-    viewModel: WakeWordViewModel = hiltViewModel()
+    viewModel: WakeWordViewModel = koinViewModel()
 ) {
     val enabled by viewModel.wakeWordEnabled.collectAsStateWithLifecycle()
     val sensitivity by viewModel.sensitivity.collectAsStateWithLifecycle()

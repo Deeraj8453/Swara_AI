@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 40 — Room-backed implementation of [TravelRepository].
@@ -20,8 +18,7 @@ import javax.inject.Singleton
  * stored in a single column — simpler than junction tables for data that
  * is always read in its entirety.
  */
-@Singleton
-class TravelRepositoryImpl @Inject constructor(
+class TravelRepositoryImpl (
     private val db: SwaraDatabase
 ) : TravelRepository {
 

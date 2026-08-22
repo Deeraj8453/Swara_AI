@@ -9,8 +9,6 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.suspendCancellableCoroutine
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 /** Result of a biometric authentication attempt. */
@@ -31,8 +29,7 @@ sealed class BiometricResult {
  * Supports BIOMETRIC_STRONG (fingerprint / face) with DEVICE_CREDENTIAL
  * (PIN/pattern/password) as fallback.
  */
-@Singleton
-class BiometricAuthManager @Inject constructor() {
+class BiometricAuthManager () {
 
     /** Check whether biometric authentication is available on this device. */
     fun isAvailable(context: Context): Boolean {

@@ -5,20 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.service.WakeWordService
 import android.content.Context
-import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * ViewModel for the Wake Word Settings screen.
  * Reads and writes wake word prefs, starts/stops [WakeWordService] accordingly.
  */
-@HiltViewModel
-class WakeWordViewModel @Inject constructor(
+class WakeWordViewModel (
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {

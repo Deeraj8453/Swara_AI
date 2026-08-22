@@ -4,11 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.provider.ContactsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class ContactsRepository @Inject constructor(
+class ContactsRepository (
     @ApplicationContext private val context: Context
 ) {
     /**

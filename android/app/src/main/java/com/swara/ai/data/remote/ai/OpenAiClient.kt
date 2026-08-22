@@ -20,7 +20,6 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import javax.inject.Inject
 import javax.inject.Named
 
 /**
@@ -36,7 +35,7 @@ import javax.inject.Named
  *   • POST /v1/chat/completions
  *   • POST /v1/embeddings
  */
-class OpenAiClient @Inject constructor(
+class OpenAiClient (
     private val httpClient: OkHttpClient,
     @Named("openai_api_key") private val apiKey: String
 ) {

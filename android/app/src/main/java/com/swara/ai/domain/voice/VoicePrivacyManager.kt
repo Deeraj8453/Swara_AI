@@ -4,8 +4,6 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 53 — Voice Privacy Manager.
@@ -24,8 +22,7 @@ import javax.inject.Singleton
  *   • [VoiceEngine] — to signal active voice input capture
  *   • Chat UI — to show 🎙️ listening indicator
  */
-@Singleton
-class VoicePrivacyManager @Inject constructor() {
+class VoicePrivacyManager () {
 
     companion object {
         private const val TAG = "VoicePrivacy"

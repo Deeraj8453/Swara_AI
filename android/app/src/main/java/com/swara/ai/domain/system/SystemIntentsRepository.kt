@@ -5,11 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class SystemIntentsRepository @Inject constructor(
+class SystemIntentsRepository (
     @ApplicationContext private val context: Context
 ) {
     /**

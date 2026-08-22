@@ -2,8 +2,6 @@ package com.swara.ai.domain.tools
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 19 — Plugin Contract
@@ -370,6 +368,144 @@ class CurrencyTool : SwaraTool {
             "$amount $from = ${"%.2f".format(result)} $to (rate: $rate)"
         } catch (e: Exception) {
             "Currency conversion failed: ${e.localizedMessage}"
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 1 - Web Search Tool (Google Scraper)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class WebSearchTool : SwaraTool {
+    override val name = "web_search"
+    override val description = "Search the live internet for recent facts, news, and information."
+
+    override fun schema() = mapOf(
+        "name" to name,
+        "description" to description,
+        "parameters" to mapOf(
+            "type" to "object",
+            "properties" to mapOf(
+                "query" to mapOf("type" to "string", "description" to "Search query")
+            ),
+            "required" to listOf("query")
+        )
+    )
+
+    override suspend fun execute(args: Map<String, String>): String {
+        val query = args["query"] ?: return "Error: query required"
+        return try {
+            val encodedQuery = java.net.URLEncoder.encode(query, "UTF-8")
+            val url = java.net.URL("https://www.google.com/search?q=${encodedQuery}")
+            val connection = url.openConnection() as java.net.HttpURLConnection
+            connection.requestMethod = "GET"
+            // Use a mobile user-agent to get a simpler HTML structure from Google
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36")
+            connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+            
+            val response = connection.inputStream.bufferedReader().use { it.readText() }
+            
+            // Because Google's HTML is heavily obfuscated and changes often, 
+            // the most robust approach without an HTML parser library is to strip all tags
+            // and pass the raw text to the LLM. The LLM is very good at finding the needle in the haystack.
+            
+            // Remove scripts and styles
+            val noScripts = response.replace(Regex("<script.*?>.*?</script>", RegexOption.DOT_MATCHES_ALL), " ")
+                .replace(Regex("<style.*?>.*?</style>", RegexOption.DOT_MATCHES_ALL), " ")
+            
+            // Remove all HTML tags
+            val rawText = noScripts.replace(Regex("<[^>]+>"), " ")
+                .replace(Regex("\\s+"), " ") // normalize whitespace
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+            
+            // Find the start of actual search results (usually after 'Search Results')
+            val startIndex = rawText.indexOf("Search Results", ignoreCase = true).takeIf { it > 0 } ?: 0
+            
+            // Return a chunk of the raw text for the LLM to analyze
+            val snippet = rawText.substring(startIndex).take(3000)
+            
+            "Raw Google Search Results for '$query':\n$snippet"
+        } catch (e: Exception) {
+            "Web search failed: ${e.localizedMessage}"
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 1 - Smart Home Control (Mock)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class SmartHomeTool : SwaraTool {
+    override val name = "smart_home"
+    override val description = "Control smart home devices like lights, thermostats, and locks."
+
+    // This tool is considered HIGH risk because it affects the physical world.
+    override val riskLevel = ToolRiskLevel.HIGH
+    override val auditPolicy = AuditPolicy.ALWAYS
+
+    override fun schema() = mapOf(
+        "name" to name,
+        "description" to description,
+        "parameters" to mapOf(
+            "type" to "object",
+            "properties" to mapOf(
+                "device" to mapOf("type" to "string", "description" to "Device name (e.g., 'living room lights', 'front door')"),
+                "action" to mapOf("type" to "string", "description" to "Action to perform (e.g., 'turn_on', 'turn_off', 'set_temperature', 'lock')"),
+                "value" to mapOf("type" to "string", "description" to "Optional value for the action (e.g., '72' for temperature)")
+            ),
+            "required" to listOf("device", "action")
+        )
+    )
+
+    override suspend fun execute(args: Map<String, String>): String {
+        val device = args["device"] ?: return "Error: device required"
+        val action = args["action"] ?: return "Error: action required"
+        val value = args["value"]
+        
+        // Mock execution
+        return "Successfully executed '$action' on '$device'" + (if (value != null) " with value '$value'." else ".")
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 1 - Document / Text Analysis
+// ─────────────────────────────────────────────────────────────────────────────
+
+class DocumentReadTool : SwaraTool {
+    override val name = "document_read"
+    override val description = "Read the contents of a text-based document or file."
+
+    override fun schema() = mapOf(
+        "name" to name,
+        "description" to description,
+        "parameters" to mapOf(
+            "type" to "object",
+            "properties" to mapOf(
+                "filepath" to mapOf("type" to "string", "description" to "Absolute path to the document file")
+            ),
+            "required" to listOf("filepath")
+        )
+    )
+
+    override suspend fun execute(args: Map<String, String>): String {
+        val filepath = args["filepath"] ?: return "Error: filepath required"
+        return try {
+            val file = java.io.File(filepath)
+            if (!file.exists()) return "File not found: $filepath"
+            
+            // Limit to 10KB to avoid blowing up the context window
+            val content = file.inputStream().bufferedReader().use { it.readText() }
+            if (content.length > 10000) {
+                content.take(10000) + "\n...[TRUNCATED]"
+            } else {
+                content
+            }
+        } catch (e: Exception) {
+            "Failed to read document: ${e.localizedMessage}"
         }
     }
 }

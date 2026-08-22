@@ -10,8 +10,6 @@ import android.util.LruCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 48 — BatteryOptimizer
@@ -22,8 +20,7 @@ import javax.inject.Singleton
  * Consumers can observe [batteryPercent] and [isPowerSaveMode] to
  * throttle background work (e.g. skip wake word processing below 10%).
  */
-@Singleton
-class BatteryOptimizer @Inject constructor() {
+class BatteryOptimizer () {
 
     private val _batteryPercent = MutableStateFlow(100)
     val batteryPercent: StateFlow<Int> = _batteryPercent.asStateFlow()
@@ -58,8 +55,7 @@ class BatteryOptimizer @Inject constructor() {
  * On critical trim levels, emits signals that consumers (caches, in-memory
  * buffers) can observe to free memory proactively.
  */
-@Singleton
-class MemoryPressureMonitor @Inject constructor() : ComponentCallbacks2 {
+class MemoryPressureMonitor () : ComponentCallbacks2 {
 
     private val _trimLevel = MutableStateFlow(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
     val trimLevel: StateFlow<Int> = _trimLevel.asStateFlow()
@@ -89,8 +85,7 @@ class MemoryPressureMonitor @Inject constructor() : ComponentCallbacks2 {
  *
  * Usage: inject as singleton and use [put]/[get] by URL or resource key.
  */
-@Singleton
-class ImageCache @Inject constructor() {
+class ImageCache () {
 
     private val maxMemory = Runtime.getRuntime().maxMemory()
     private val cacheSize = (maxMemory / 8).toInt()   // 12.5% of heap

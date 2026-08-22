@@ -8,8 +8,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 53 — Production Audit Logger.
@@ -30,8 +28,7 @@ import javax.inject.Singleton
  * )
  * ```
  */
-@Singleton
-class AuditLogger @Inject constructor(
+class AuditLogger (
     private val auditEventDao: AuditEventDao
 ) {
     companion object {

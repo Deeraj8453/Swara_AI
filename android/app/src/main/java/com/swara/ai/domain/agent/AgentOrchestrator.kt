@@ -1,6 +1,6 @@
 package com.swara.ai.domain.agent
 
-import android.util.Log
+import com.swara.ai.core.SwaraLogger
 import com.swara.ai.domain.audit.AuditLogger
 import com.swara.ai.domain.audit.AuditOutcome
 import com.swara.ai.domain.security.InputSanitizer
@@ -14,8 +14,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 31 — Agent Orchestrator.
@@ -30,8 +28,7 @@ import javax.inject.Singleton
  * Blocked inputs are audit-logged and the user receives a clear rejection message.
  * Suspicious inputs are flagged, logged, and processed with reduced trust.
  */
-@Singleton
-class AgentOrchestrator @Inject constructor(
+class AgentOrchestrator (
     private val plannerAgent: PlannerAgent,
     private val toolAgent: ToolAgent,
     private val inputSanitizer: InputSanitizer,
@@ -70,7 +67,7 @@ class AgentOrchestrator @Inject constructor(
                 val sanitizationResult = inputSanitizer.sanitize(intent)
                 val cleanIntent = sanitizationResult.sanitized
                 if (sanitizationResult.wasModified) {
-                    Log.w(TAG, "Input sanitized (truncated=${sanitizationResult.truncated}, " +
+                    SwaraLogger.w(TAG, "Input sanitized (truncated=${sanitizationResult.truncated}, " +
                             "removed=${sanitizationResult.removedCategories})")
                 }
 
@@ -78,7 +75,7 @@ class AgentOrchestrator @Inject constructor(
                 val detection = injectionDetector.analyze(cleanIntent)
                 when (detection.verdict) {
                     PromptInjectionDetector.Verdict.BLOCKED -> {
-                        Log.w(TAG, "Prompt injection BLOCKED: score=${detection.score}")
+                        SwaraLogger.w(TAG, "Prompt injection BLOCKED: score=${detection.score}")
                         auditLogger.logInjectionAttempt(
                             rawInput = cleanIntent,
                             injectionScore = detection.score,
@@ -89,7 +86,7 @@ class AgentOrchestrator @Inject constructor(
                         return@launch
                     }
                     PromptInjectionDetector.Verdict.SUSPICIOUS -> {
-                        Log.w(TAG, "Suspicious input — processing with reduced trust")
+                        SwaraLogger.w(TAG, "Suspicious input — processing with reduced trust")
                         auditLogger.logInjectionAttempt(
                             rawInput = cleanIntent,
                             injectionScore = detection.score,
@@ -100,28 +97,63 @@ class AgentOrchestrator @Inject constructor(
                     PromptInjectionDetector.Verdict.SAFE -> { /* normal path */ }
                 }
 
-                // ── Step 3: Plan ──────────────────────────────────────────────
+                // ── Step 3: ReAct Loop ───────────────────────────────────────
                 val secureTask = task.copy(intent = cleanIntent)
-                Log.i(TAG, "Submitted task ${secureTask.id}: ${cleanIntent.take(80)}")
-                plannerAgent.execute(secureTask).collect { event ->
-                    _events.emit(event)
-                    if (event is AgentEvent.WaitingForUser) {
-                        secureTask.state = AgentState.PAUSED
-                        return@collect
+                SwaraLogger.i(TAG, "Submitted task ${secureTask.id}: ${cleanIntent.take(80)}")
+                
+                val MAX_ITERATIONS = 10
+                var iteration = 0
+                
+                while (!secureTask.isComplete && iteration < MAX_ITERATIONS) {
+                    iteration++
+                    
+                    // Plan the next step
+                    plannerAgent.execute(secureTask).collect { event ->
+                        _events.emit(event)
+                        if (event is AgentEvent.WaitingForUser) {
+                            secureTask.state = AgentState.PAUSED
+                            return@collect
+                        }
+                    }
+                    
+                    if (secureTask.state == AgentState.PAUSED || secureTask.state == AgentState.DONE || secureTask.state == AgentState.FAILED) {
+                        break
+                    }
+                    
+                    // If planner didn't add any new steps but didn't finish, abort
+                    val pendingSteps = secureTask.pendingSteps
+                    if (pendingSteps.isEmpty()) {
+                        secureTask.state = AgentState.FAILED
+                        _events.emit(AgentEvent.TaskFailed(secureTask, "Planner returned no steps but task is not complete."))
+                        break
+                    }
+                    
+                    // Execute the planned step(s)
+                    secureTask.state = AgentState.EXECUTING
+                    toolAgent.execute(secureTask).collect { event ->
+                        _events.emit(event)
+                        
+                        // Capture the result of the step for the execution history
+                        if (event is AgentEvent.StepCompleted) {
+                            secureTask.executionHistory.add("Step '${event.step.description}' completed with result: ${event.step.result}")
+                        } else if (event is AgentEvent.StepFailed) {
+                            secureTask.executionHistory.add("Step '${event.step.description}' failed with error: ${event.error}")
+                        }
                     }
                 }
-
-                if (secureTask.state == AgentState.PAUSED ||
-                    secureTask.state == AgentState.FAILED) return@launch
-
-                // ── Step 4: Execute (ToolRiskEngine gates each tool call) ─────
-                secureTask.state = AgentState.EXECUTING
-                toolAgent.execute(secureTask).collect { event ->
-                    _events.emit(event)
+                
+                if (iteration >= MAX_ITERATIONS && !secureTask.isComplete) {
+                    secureTask.state = AgentState.FAILED
+                    _events.emit(AgentEvent.TaskFailed(secureTask, "Task exceeded maximum iteration limit of $MAX_ITERATIONS"))
+                }
+                
+                if (secureTask.state == AgentState.DONE) {
+                    secureTask.completedAt = System.currentTimeMillis()
+                    _events.emit(AgentEvent.TaskCompleted(secureTask))
                 }
 
             } catch (e: Exception) {
-                Log.e(TAG, "Task ${task.id} failed: ${e.message}")
+                SwaraLogger.e(TAG, "Task ${task.id} failed: ${e.message}")
                 task.state = AgentState.FAILED
                 _events.emit(AgentEvent.TaskFailed(task, e.message ?: "Unknown error"))
             } finally {
@@ -139,7 +171,7 @@ class AgentOrchestrator @Inject constructor(
         activeTasks.remove(taskId)
         plannerAgent.cancel(taskId)
         toolAgent.cancel(taskId)
-        Log.i(TAG, "Cancelled task $taskId")
+        SwaraLogger.i(TAG, "Cancelled task $taskId")
     }
 
     /** Cancel all active tasks */

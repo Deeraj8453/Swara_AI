@@ -2,11 +2,8 @@ package com.swara.ai.data.local
 
 import com.swara.ai.domain.repository.NotesRepository
 import kotlinx.coroutines.flow.Flow
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class NotesRepositoryImpl @Inject constructor(
+class NotesRepositoryImpl (
     private val noteDao: NoteDao,
     private val todoDao: TodoDao
 ) : NotesRepository {

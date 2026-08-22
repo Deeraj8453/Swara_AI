@@ -8,8 +8,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 /**
@@ -30,8 +28,7 @@ import kotlin.coroutines.resume
  * IMPORTANT: Authorization is enforced HERE, not inside the LLM. The LLM
  * decides WHAT to do; the Risk Engine decides WHETHER it is allowed to.
  */
-@Singleton
-class ToolRiskEngine @Inject constructor(
+class ToolRiskEngine (
     private val auditLogger: AuditLogger
 ) {
     companion object {

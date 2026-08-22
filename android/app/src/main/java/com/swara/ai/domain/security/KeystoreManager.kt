@@ -7,8 +7,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 47 — KeystoreManager
@@ -19,8 +17,7 @@ import javax.inject.Singleton
  * Keys never leave the secure hardware enclave and are automatically
  * invalidated if the device's biometric / lock-screen credentials change.
  */
-@Singleton
-class KeystoreManager @Inject constructor() {
+class KeystoreManager () {
 
     companion object {
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"

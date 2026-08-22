@@ -7,8 +7,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 30 — AI Router Implementation.
@@ -23,8 +21,7 @@ import javax.inject.Singleton
  * Latency tracking: exponential moving average (α=0.3) per provider.
  * Updated on every [AiResponse.Complete] emission.
  */
-@Singleton
-class AiRouterImpl @Inject constructor(
+class AiRouterImpl (
     private val geminiClient: GeminiClient,
     private val openAiClient: OpenAiClient,
     private val claudeClient: ClaudeClient,
@@ -122,11 +119,10 @@ class AiRouterImpl @Inject constructor(
     }
 
     override suspend fun embed(text: String): Result<FloatArray> {
-        // OpenAI text-embedding-3-small is the highest quality available
-        val result = openAiClient.embed(text)
+        val result = geminiClient.embed(text)
         if (result.isSuccess) return result
-        // Could add Gemini embedding fallback here
-        return result
+        // Fallback to OpenAI if Gemini fails
+        return openAiClient.embed(text)
     }
 
     override fun preferredProvider(taskType: TaskType): AiProvider {

@@ -6,12 +6,10 @@ import androidx.camera.core.ImageCaptureException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.swara.ai.domain.repository.VisionRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 sealed class VisionResult {
     object Idle : VisionResult()
@@ -24,8 +22,7 @@ sealed class VisionResult {
 
 enum class VisionMode { OCR, BARCODE, AI_ANALYSIS }
 
-@HiltViewModel
-class VisionViewModel @Inject constructor(
+class VisionViewModel (
     private val visionRepository: VisionRepository
 ) : ViewModel() {
 

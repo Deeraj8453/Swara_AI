@@ -3,11 +3,8 @@ package com.swara.ai.domain.system
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class ShareRepository @Inject constructor(
+class ShareRepository (
     @ApplicationContext private val context: Context
 ) {
     /**

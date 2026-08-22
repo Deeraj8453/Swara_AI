@@ -44,16 +44,13 @@ async def get_stats(
 @router.get("/users")
 async def list_users(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_superuser)
+    current_user: User = Depends(get_current_superuser),
+    skip: int = 0,
+    limit: int = 50  # FIX: Added pagination — was unbounded select(User) which OOMs on large tables
 ):
-    result = await db.execute(select(User))
+    result = await db.execute(select(User).offset(skip).limit(limit))
     users = result.scalars().all()
-    return [{
-        "id": str(u.id), 
-        "email": u.email, 
-        "is_active": u.is_active, 
-        "tokens_used": u.tokens_used
-    } for u in users]
+    return [{"id": str(u.id), "email": u.email, "is_active": u.is_active, "tokens_used": u.tokens_used} for u in users]
 
 @router.post("/users/{user_id}/suspend")
 async def suspend_user(

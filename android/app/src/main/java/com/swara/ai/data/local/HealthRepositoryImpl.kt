@@ -6,8 +6,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 39 — Room-backed implementation of [HealthRepository].
@@ -16,8 +14,7 @@ import javax.inject.Singleton
  * (e.g. ["2024-08-01", "2024-08-02"]) to allow streak calculation without
  * additional join tables.
  */
-@Singleton
-class HealthRepositoryImpl @Inject constructor(
+class HealthRepositoryImpl (
     private val db: SwaraDatabase
 ) : HealthRepository {
 

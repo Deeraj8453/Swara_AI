@@ -18,6 +18,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
+        # FIX: Added Content-Security-Policy header to mitigate XSS attacks on admin UI
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';"
+        )
         return response
 
 @asynccontextmanager
@@ -60,10 +64,17 @@ def create_app() -> FastAPI:
     app.include_router(api_router, prefix=settings.API_V1_STR)
 
     from fastapi.responses import HTMLResponse
+    from fastapi import Depends
+    from src.api.deps import get_current_superuser
+    from src.models.user import User
     import os
-    
+
+    # FIX: Admin HTML route now requires superuser authentication.
+    # Previously it was completely unprotected.
     @app.get("/admin", response_class=HTMLResponse, tags=["admin"])
-    async def get_admin_dashboard():
+    async def get_admin_dashboard(
+        current_user: User = Depends(get_current_superuser)
+    ):
         template_path = os.path.join(os.path.dirname(__file__), "api", "templates", "admin.html")
         with open(template_path, "r") as f:
             return f.read()

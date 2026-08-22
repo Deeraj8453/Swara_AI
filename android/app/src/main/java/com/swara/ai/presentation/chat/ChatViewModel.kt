@@ -4,10 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.swara.ai.domain.agent.AgentEvent
 import com.swara.ai.domain.agent.AgentOrchestrator
+import com.swara.ai.domain.agent.Persona
+import com.swara.ai.domain.agent.PersonaEngine
 import com.swara.ai.domain.repository.MemoryRepository
 import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.domain.voice.VoiceEngine
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
-import javax.inject.Inject
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Domain models
@@ -42,9 +42,9 @@ enum class ConversationState {
 // ViewModel
 // ──────────────────────────────────────────────────────────────────────────────
 
-@HiltViewModel
-class ChatViewModel @Inject constructor(
+class ChatViewModel (
     private val settingsRepository: SettingsRepository,
+    private val personaEngine: PersonaEngine,
     private val agentOrchestrator: AgentOrchestrator,
     private val memoryRepository: MemoryRepository,
     private val voiceEngine: VoiceEngine
@@ -70,6 +70,11 @@ class ChatViewModel @Inject constructor(
     val autoDetect = settingsRepository.getAutoDetectLanguage()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val activePersonaId = settingsRepository.getActivePersonaId()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "default")
+        
+    val availablePersonas: List<Persona> = personaEngine.personas
+
     // ── Private state ─────────────────────────────────────────────────────────
 
     private val sessionId = UUID.randomUUID().toString()
@@ -89,6 +94,12 @@ class ChatViewModel @Inject constructor(
     // ── Public API ────────────────────────────────────────────────────────────
 
     fun onInputTextChanged(text: String) { _inputText.value = text }
+
+    fun selectPersona(id: String) {
+        viewModelScope.launch {
+            settingsRepository.setActivePersonaId(id)
+        }
+    }
 
     fun sendTextMessage() {
         val text = _inputText.value.trim()

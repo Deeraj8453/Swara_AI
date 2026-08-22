@@ -6,12 +6,9 @@ import com.swara.ai.domain.repository.SettingsRepository
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 import dagger.hilt.android.qualifiers.ApplicationContext
 
-@Singleton
-class SettingsRepositoryImpl @Inject constructor(
+class SettingsRepositoryImpl (
     @ApplicationContext context: Context
 ) : SettingsRepository {
 
@@ -25,6 +22,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_WAKE_WORD_ENABLED = "pref_wake_word_enabled"
         const val KEY_WAKE_WORD_SENSITIVITY = "pref_wake_word_sensitivity"
         const val KEY_WS_URL = "pref_ws_url"
+        const val KEY_ACTIVE_PERSONA = "pref_active_persona"
         const val DEFAULT_WS_URL = "ws://localhost:8000/api/v1/chat/ws/stream"
     }
     override fun getPreferredLanguage(): Flow<String> = getFlowForKey(KEY_LANG) {
@@ -81,6 +79,14 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setWebSocketUrl(url: String) {
         prefs.edit().putString(KEY_WS_URL, url).apply()
+    }
+
+    override fun getActivePersonaId(): Flow<String> = getFlowForKey(KEY_ACTIVE_PERSONA) {
+        prefs.getString(KEY_ACTIVE_PERSONA, "default") ?: "default"
+    }
+
+    override suspend fun setActivePersonaId(id: String) {
+        prefs.edit().putString(KEY_ACTIVE_PERSONA, id).apply()
     }
 
     private fun <T> getFlowForKey(key: String, getValue: () -> T): Flow<T> = callbackFlow {

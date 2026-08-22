@@ -1,8 +1,6 @@
 package com.swara.ai.domain.ai
 
 import android.util.Log
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 30 — Context Compressor.
@@ -17,8 +15,7 @@ import javax.inject.Singleton
  * The [AiRouter] is NOT injected here (circular dependency risk). Instead,
  * the summarization is triggered externally by [StreamingChatRepositoryImpl].
  */
-@Singleton
-class ContextCompressor @Inject constructor() {
+class ContextCompressor () {
 
     companion object {
         private const val TAG = "ContextCompressor"

@@ -10,8 +10,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import java.security.MessageDigest
-import javax.inject.Inject
-import javax.inject.Singleton
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 49 — AI Optimization: PromptOptimizer, ResponseRanker,
@@ -29,8 +27,7 @@ import javax.inject.Singleton
  *  3. Removes filler words that inflate token count.
  *  4. Enforces language consistency.
  */
-@Singleton
-class PromptOptimizer @Inject constructor() {
+class PromptOptimizer () {
 
     private val fillerWords = setOf(
         "um", "uh", "like", "basically", "literally", "actually", "just", "you know"
@@ -88,8 +85,7 @@ class PromptOptimizer @Inject constructor() {
  *  - Uncertainty keywords: "I'm not sure", "may" etc. reduce score
  *  - Code block presence boosts score for code-type queries
  */
-@Singleton
-class ResponseRanker @Inject constructor() {
+class ResponseRanker () {
 
     data class RankedResponse(val content: String, val score: Double, val provider: String)
 
@@ -168,8 +164,7 @@ interface AiResponseCacheDao {
  *
  * TTL: cached entries older than 24h are evicted automatically.
  */
-@Singleton
-class AiResponseCache @Inject constructor(
+class AiResponseCache (
     private val cacheDao: AiResponseCacheDao
 ) {
     companion object {
@@ -227,8 +222,7 @@ class AiResponseCache @Inject constructor(
  *   Battery-saver       → GPT-4o-mini (cheapest)
  *   Offline             → local (no network call)
  */
-@Singleton
-class AdaptiveRouter @Inject constructor(
+class AdaptiveRouter (
     private val batteryOptimizer: com.swara.ai.domain.performance.BatteryOptimizer,
     private val promptOptimizer: PromptOptimizer
 ) {
@@ -288,7 +282,7 @@ class AdaptiveRouter @Inject constructor(
 
     private val visionKeywords = setOf(
         "image", "photo", "picture", "screenshot", "camera", "read this",
-        "what is in", "describe this", "scan", "ocr"
+        "what is in", "describe this", "scan", "ocr", "screen", "ui elements"
     )
 
     private val translationKeywords = setOf(

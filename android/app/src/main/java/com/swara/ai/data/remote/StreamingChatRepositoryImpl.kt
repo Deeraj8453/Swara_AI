@@ -14,8 +14,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Concrete implementation of [StreamingChatRepository] backed by [SwaraWebSocketClient].
@@ -23,8 +21,7 @@ import javax.inject.Singleton
  * Lifecycle: singleton — the WebSocket is connected lazily on first [streamMessage] call
  * and stays connected for the lifetime of the app process.
  */
-@Singleton
-class StreamingChatRepositoryImpl @Inject constructor(
+class StreamingChatRepositoryImpl (
     private val wsClient: SwaraWebSocketClient,
     private val settingsRepository: SettingsRepository
 ) : StreamingChatRepository {

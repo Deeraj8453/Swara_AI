@@ -1,8 +1,6 @@
 package com.swara.ai.domain.memory
 
 import android.util.Log
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 53 — Memory Privacy Firewall.
@@ -34,8 +32,7 @@ import javax.inject.Singleton
  *
  *   5. [MemoryType.WORKING] memories are always included (they are the session context).
  */
-@Singleton
-class MemoryPrivacyFilter @Inject constructor() {
+class MemoryPrivacyFilter () {
 
     companion object {
         private const val TAG = "MemoryPrivacyFilter"

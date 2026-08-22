@@ -1,7 +1,5 @@
 package com.swara.ai.domain.security
 
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 53 — Input Sanitizer.
@@ -15,8 +13,7 @@ import javax.inject.Singleton
  *
  * This runs BEFORE PromptInjectionDetector.
  */
-@Singleton
-class InputSanitizer @Inject constructor() {
+class InputSanitizer () {
 
     companion object {
         /** Hard cap on user input length. Anything beyond is truncated. */

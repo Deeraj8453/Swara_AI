@@ -2,8 +2,6 @@ package com.swara.ai.domain.security
 
 import okhttp3.CertificatePinner
 import okhttp3.OkHttpClient
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 47 — CertificatePinner
@@ -22,8 +20,7 @@ import javax.inject.Singleton
  *     | openssl dgst -sha256 -binary \
  *     | openssl enc -base64
  */
-@Singleton
-class SwaraCertificatePinner @Inject constructor() {
+class SwaraCertificatePinner () {
 
     companion object {
         // Primary pin — current leaf certificate public key

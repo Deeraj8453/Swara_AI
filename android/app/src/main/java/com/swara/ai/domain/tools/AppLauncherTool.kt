@@ -6,11 +6,8 @@ import android.content.pm.PackageManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class AppLauncherTool @Inject constructor(
+class AppLauncherTool (
     @ApplicationContext private val context: Context
 ) : SwaraTool {
 

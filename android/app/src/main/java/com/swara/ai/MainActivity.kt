@@ -13,12 +13,9 @@ import androidx.compose.ui.Modifier
 import com.swara.ai.presentation.chat.ChatViewModel
 import com.swara.ai.presentation.navigation.NavGraph
 import com.swara.ai.presentation.theme.SwaraTheme
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
 
-@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     companion object {

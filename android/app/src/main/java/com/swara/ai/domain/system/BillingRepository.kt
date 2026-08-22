@@ -23,8 +23,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 /**
@@ -41,8 +39,7 @@ import kotlin.coroutines.resume
  *   3. Call [startSubscription] from an Activity context to launch billing flow.
  *   4. Call [restorePurchases] to verify existing purchases.
  */
-@Singleton
-class BillingRepository @Inject constructor(
+class BillingRepository (
     @ApplicationContext private val context: Context
 ) : PurchasesUpdatedListener {
 

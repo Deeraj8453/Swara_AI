@@ -6,8 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.atomic.AtomicLong
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 53 — Swara Metrics (Observability 2.0).
@@ -21,8 +19,7 @@ import javax.inject.Singleton
  *
  * No PII is stored in metrics. All data is aggregate/statistical.
  */
-@Singleton
-class SwaraMetrics @Inject constructor() {
+class SwaraMetrics () {
 
     companion object {
         private const val TAG = "SwaraMetrics"

@@ -5,8 +5,6 @@ import android.os.Build
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 21 — Root Detection Utility.
@@ -23,8 +21,7 @@ import javax.inject.Singleton
  * the bar but is not a hard security boundary. Combine with Play Integrity API
  * for production hardening.
  */
-@Singleton
-class RootDetectionUtil @Inject constructor(
+class RootDetectionUtil (
     @ApplicationContext private val context: Context
 ) {
     companion object {

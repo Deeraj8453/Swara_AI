@@ -5,8 +5,6 @@ import android.util.Log
 import com.swara.ai.domain.ai.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 33 — Vision Pipeline.
@@ -20,8 +18,7 @@ import javax.inject.Singleton
  *
  * Each stage is optional — callers specify which capabilities they need.
  */
-@Singleton
-class VisionPipeline @Inject constructor(
+class VisionPipeline (
     private val aiRouter: AiRouter
 ) {
     companion object {

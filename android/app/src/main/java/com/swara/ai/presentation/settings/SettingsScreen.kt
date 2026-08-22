@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
 import androidx.compose.material.icons.Icons
@@ -38,7 +38,7 @@ fun SettingsScreen(
     billingRepository: BillingRepository,
     systemIntentsRepository: SystemIntentsRepository,
     onNavigateBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = koinViewModel()
 ) {
     val isProUser = billingRepository.isProUser.collectAsState(initial = false)
     val preferredLang by viewModel.preferredLanguage.collectAsState()

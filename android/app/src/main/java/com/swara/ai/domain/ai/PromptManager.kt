@@ -7,8 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 30 — Prompt Template system.
@@ -44,8 +42,7 @@ data class FewShotExample(
     val assistantMessage: String
 )
 
-@Singleton
-class PromptManager @Inject constructor(
+class PromptManager (
     @ApplicationContext private val context: Context
 ) {
     companion object {

@@ -11,8 +11,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Manages alarm scheduling via [AlarmManager] (Phase 17).
@@ -20,8 +18,7 @@ import javax.inject.Singleton
  * Uses setExactAndAllowWhileIdle for battery-optimised precise alarms.
  * Each alarm fires a broadcast to [AlarmBroadcastReceiver] which posts a notification.
  */
-@Singleton
-class AlarmRepository @Inject constructor(
+class AlarmRepository (
     @ApplicationContext private val context: Context
 ) {
     companion object {

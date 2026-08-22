@@ -1,12 +1,13 @@
 package com.swara.ai.domain.agent
 
-import android.util.Log
+import com.swara.ai.core.SwaraLogger
 import com.swara.ai.domain.ai.*
 import com.swara.ai.domain.tools.ToolDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
+import com.swara.ai.domain.repository.SettingsRepository
 
 /**
  * Phase 31 — Tool Agent.
@@ -17,9 +18,11 @@ import javax.inject.Inject
  *
  * Supports retry with exponential backoff for transient tool failures.
  */
-class ToolAgent @Inject constructor(
+class ToolAgent (
     private val toolDispatcher: ToolDispatcher,
-    private val aiRouter: AiRouter
+    private val aiRouter: AiRouter,
+    private val settingsRepository: SettingsRepository,
+    private val personaEngine: PersonaEngine
 ) : Agent {
 
     companion object {
@@ -34,6 +37,8 @@ class ToolAgent @Inject constructor(
 
     override fun execute(task: AgentTask): Flow<AgentEvent> = flow {
         cancelFlags[task.id] = false
+        val personaId = settingsRepository.getActivePersonaId().first()
+        val persona = personaEngine.getPersona(personaId)
 
         for (step in task.steps) {
             if (cancelFlags[task.id] == true) break
@@ -51,7 +56,7 @@ class ToolAgent @Inject constructor(
                     val result = if (step.toolName != null) {
                         executeToolStep(task.id, step)
                     } else {
-                        executeAiStep(task, step) { token ->
+                        executeAiStep(task, step, persona) { token ->
                             // Emit tokens as they stream
                         }
                     }
@@ -60,7 +65,7 @@ class ToolAgent @Inject constructor(
                     success = true
                 } catch (e: Exception) {
                     lastError = e.message ?: "Unknown error"
-                    Log.w(TAG, "Step ${step.id} attempt $attempt failed: $lastError")
+                    SwaraLogger.w(TAG, "Step ${step.id} attempt $attempt failed: $lastError")
                     if (attempt < MAX_RETRIES) kotlinx.coroutines.delay(500L * (attempt + 1))
                 }
             }
@@ -75,20 +80,7 @@ class ToolAgent @Inject constructor(
             }
         }
 
-        val failed = task.steps.filter { it.state == AgentState.FAILED }
-        val results = task.steps.filter { it.state == AgentState.DONE }
-            .mapNotNull { it.result }
-            .joinToString("\n")
-
-        task.finalResult = results
-        task.state = if (failed.isEmpty()) AgentState.DONE else AgentState.FAILED
-        task.completedAt = System.currentTimeMillis()
-
-        if (task.state == AgentState.DONE) {
-            emit(AgentEvent.TaskCompleted(task))
-        } else {
-            emit(AgentEvent.TaskFailed(task, "${failed.size} steps failed"))
-        }
+        // Don't mark task as complete here; that's the Orchestrator's job now in the ReAct loop.
 
         cancelFlags.remove(task.id)
     }
@@ -106,6 +98,7 @@ class ToolAgent @Inject constructor(
     private suspend fun executeAiStep(
         task: AgentTask,
         step: AgentStep,
+        persona: Persona,
         onToken: (String) -> Unit
     ): String {
         val messages = mutableListOf<ChatMessage>()
@@ -120,6 +113,7 @@ class ToolAgent @Inject constructor(
 
         val request = AiRequest(
             messages = messages,
+            systemPrompt = persona.responseInstruction,
             stream = true,
             taskType = TaskType.GENERAL,
             maxTokens = 1024

@@ -2,8 +2,6 @@ package com.swara.ai.domain.tools
 
 import android.util.Log
 import org.json.JSONObject
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 19 — Plugin Registry.
@@ -15,11 +13,13 @@ import javax.inject.Singleton
  * Tool call format in the AI stream:
  *   [TOOL_CALL:{"name":"calculator","args":{"expression":"2+2"}}]
  */
-@Singleton
-class ToolRegistry @Inject constructor(
+class ToolRegistry (
     private val clipboardTool: ClipboardTool,
     private val shareTool: ShareTool,
-    private val appLauncherTool: AppLauncherTool
+    private val appLauncherTool: AppLauncherTool,
+    private val knowledgeVaultTool: KnowledgeVaultTool,
+    private val gmailTool: GmailTool,
+    private val spotifyTool: SpotifyTool
 ) {
 
     companion object {
@@ -37,6 +37,12 @@ class ToolRegistry @Inject constructor(
         register(WikipediaTool())
         register(DictionaryTool())
         register(CurrencyTool())
+        register(knowledgeVaultTool)
+        register(gmailTool)
+        register(spotifyTool)
+        register(WebSearchTool())
+        register(SmartHomeTool())
+        register(DocumentReadTool())
         
         // Android native tools injected via Hilt
         register(clipboardTool)
@@ -68,8 +74,7 @@ class ToolRegistry @Inject constructor(
  * Returns the same tokens with any TOOL_CALL blocks replaced by their results,
  * so the final conversation text reads naturally.
  */
-@Singleton
-class ToolDispatcher @Inject constructor(
+class ToolDispatcher (
     private val registry: ToolRegistry,
     private val riskEngine: ToolRiskEngine,
     private val auditLogger: com.swara.ai.domain.audit.AuditLogger

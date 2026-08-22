@@ -15,8 +15,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.math.sqrt
 
 /**
@@ -38,8 +36,7 @@ import kotlin.math.sqrt
  *   • Noise gate: frames where RMS < [noiseGateRms] are rejected
  *   • Configurable detection threshold (0.5–0.95)
  */
-@Singleton
-class WakeWordDetector @Inject constructor(
+class WakeWordDetector (
     @ApplicationContext private val context: Context
 ) {
     companion object {

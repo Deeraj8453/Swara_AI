@@ -22,6 +22,14 @@ enum class AiProvider(
         supportsEmbeddings = false,
         costPer1kOutputTokens = 0.0006f
     ),
+    GEMINI_EMBEDDING(
+        id = "text-embedding-004",
+        supportsVision = false,
+        supportsStreaming = false,
+        supportsEmbeddings = true,
+        supportsFunctionCalling = false,
+        costPer1kOutputTokens = 0.0f
+    ),
     GEMINI_PRO(
         id = "gemini-2.0-pro",
         supportsVision = true,

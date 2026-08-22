@@ -1,8 +1,6 @@
 package com.swara.ai.domain.security
 
 import android.util.Log
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 53 — Prompt Injection Detector.
@@ -18,8 +16,7 @@ import javax.inject.Singleton
  * Design principle: Never rely solely on a classifier. Authorization of
  * sensitive actions is enforced independently by [ToolRiskEngine].
  */
-@Singleton
-class PromptInjectionDetector @Inject constructor() {
+class PromptInjectionDetector () {
 
     companion object {
         private const val TAG = "InjectionDetector"

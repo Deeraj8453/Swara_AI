@@ -3,8 +3,6 @@ package com.swara.ai.domain.smarthome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 41 — Smart Home domain models & provider interface
@@ -47,8 +45,7 @@ interface SmartHomeProvider {
  * Stub implementation — uses in-memory state for development/testing.
  * Replace with a real SDK integration (Google Home, Matter) for production.
  */
-@Singleton
-class StubSmartHomeProvider @Inject constructor() : SmartHomeProvider {
+class StubSmartHomeProvider () : SmartHomeProvider {
 
     private val _devices = MutableStateFlow(
         listOf(

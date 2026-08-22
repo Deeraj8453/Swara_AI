@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from jose import jwt, JWTError
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from fastapi_limiter.depends import RateLimiter
 
 from src.core.config import settings
@@ -12,7 +12,8 @@ from src.db.session import get_db
 from src.schemas.token import Token, TokenPayload
 from src.services import user as crud_user
 from src.core.redis_client import redis_client
-from src.api.deps import get_current_user
+from src.api.deps import get_current_user, reusable_oauth2
+from src.models.user import User
 
 router = APIRouter()
 
@@ -84,31 +85,40 @@ async def refresh_token(
         "token_type": "bearer",
     }
 
-@router.post("/logout")
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = None
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
 async def logout(
-    token: str,
-    refresh_token: str = None
+    body: LogoutRequest,
+    current_user: User = Depends(get_current_user),
+    token: str = Depends(reusable_oauth2),
 ) -> Any:
     """
-    Logout by revoking the access and (optional) refresh token
+    Logout by revoking the access token (from Authorization header) and
+    optional refresh token (from request body).
+
+    FIX: Token was previously passed as a query parameter which leaks it
+    into server access logs and browser history. It now uses the standard
+    Bearer header for the access token.
     """
-    # Revoke access token
+    # Revoke access token (from Authorization header via dependency)
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
         token_data = TokenPayload(**payload)
         if token_data.jti and token_data.exp:
             await redis_client.add_to_blocklist(token_data.jti, token_data.exp)
     except (JWTError, ValidationError):
-        pass # If it's already invalid, we don't care
-        
-    # Revoke refresh token
-    if refresh_token:
+        pass  # Already invalid — nothing to revoke
+
+    # Revoke refresh token (from request body)
+    if body.refresh_token:
         try:
-            ref_payload = jwt.decode(refresh_token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+            ref_payload = jwt.decode(body.refresh_token, settings.SECRET_KEY, algorithms=[ALGORITHM])
             ref_data = TokenPayload(**ref_payload)
             if ref_data.jti and ref_data.exp:
                 await redis_client.add_to_blocklist(ref_data.jti, ref_data.exp)
         except (JWTError, ValidationError):
             pass
-            
+
     return {"message": "Successfully logged out"}

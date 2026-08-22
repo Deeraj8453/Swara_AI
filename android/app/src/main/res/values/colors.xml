@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Swara brand purple — used as adaptive icon background -->
-    <color name="ic_launcher_background">#7C3AED</color>
+    <color name="ic_launcher_background">#000000</color>
 
     <!-- Brand colours referenced from code or XML layouts -->
     <color name="swara_purple">#7C3AED</color>

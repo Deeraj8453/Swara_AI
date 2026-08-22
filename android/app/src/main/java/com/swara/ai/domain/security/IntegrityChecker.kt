@@ -4,8 +4,6 @@ import android.content.Context
 import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.IntegrityTokenRequest
 import kotlinx.coroutines.suspendCancellableCoroutine
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -28,8 +26,7 @@ import kotlin.coroutines.resumeWithException
  * References:
  *   https://developer.android.com/google/play/integrity
  */
-@Singleton
-class IntegrityChecker @Inject constructor() {
+class IntegrityChecker () {
 
     companion object {
         // TODO: Replace with your actual GCP project number (found in Cloud Console)

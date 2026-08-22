@@ -52,6 +52,9 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE content LIKE '%' || :query || '%' OR summary LIKE '%' || :query || '%' ORDER BY timestamp DESC LIMIT 10")
     suspend fun search(query: String): List<MemoryEntity>
 
+    @Query("SELECT * FROM memories")
+    suspend fun getAllMemoriesSnapshot(): List<MemoryEntity>
+
     @Query("UPDATE memories SET pinned = :pinned WHERE id = :id")
     suspend fun setPin(id: Long, pinned: Boolean)
 

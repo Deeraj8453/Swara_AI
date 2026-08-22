@@ -12,7 +12,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import javax.inject.Inject
 import javax.inject.Named
 
 /**
@@ -26,7 +25,7 @@ import javax.inject.Named
  *
  * Ollama streaming: POST /api/chat with stream=true returns NDJSON.
  */
-class OllamaClient @Inject constructor(
+class OllamaClient (
     private val httpClient: OkHttpClient,
     @Named("ollama_base_url") private val baseUrl: String
 ) {

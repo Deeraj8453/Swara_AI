@@ -15,7 +15,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import javax.inject.Inject
 import javax.inject.Named
 
 /**
@@ -30,7 +29,7 @@ import javax.inject.Named
  *   • Tool use
  *   • SSE streaming
  */
-class ClaudeClient @Inject constructor(
+class ClaudeClient (
     private val httpClient: OkHttpClient,
     @Named("anthropic_api_key") private val apiKey: String
 ) {

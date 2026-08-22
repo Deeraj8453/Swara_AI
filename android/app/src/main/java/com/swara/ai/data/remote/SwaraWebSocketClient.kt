@@ -17,8 +17,6 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Production-grade OkHttp WebSocket client for the Swara AI chat stream.
@@ -43,8 +41,7 @@ sealed class WsEvent {
     object Connected : WsEvent()
 }
 
-@Singleton
-class SwaraWebSocketClient @Inject constructor(
+class SwaraWebSocketClient (
     private val okHttpClient: OkHttpClient
 ) {
     companion object {

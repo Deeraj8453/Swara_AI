@@ -1,8 +1,6 @@
 package com.swara.ai.domain.voice
 
 import android.util.Log
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -27,8 +25,7 @@ import kotlin.math.sqrt
  * This is intentionally simple and works well for near-field mobile mic input.
  * For far-field or noisy environments, use WebRTC VAD via JNI.
  */
-@Singleton
-class VoiceActivityDetector @Inject constructor() {
+class VoiceActivityDetector () {
 
     companion object {
         private const val TAG = "VAD"

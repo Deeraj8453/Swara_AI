@@ -7,4 +7,5 @@
     <string name="alarm_channel_desc">Swara AI alarm notifications</string>
     <string name="notification_wake_word_title">Swara is listening</string>
     <string name="notification_wake_word_text">Say \"Hey Swara\" to start</string>
+    <string name="accessibility_service_description">Allows Swara AI to read the screen when you ask questions like "What am I looking at?"</string>
 </resources>

@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SwaraAI"
 include(":app")
+include(":shared")

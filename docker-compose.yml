@@ -1,30 +1,36 @@
-version: '3.8'
+# FIX: Removed deprecated top-level 'version' key (Docker Compose v2)
 
 services:
   backend:
     build:
       context: ./backend
+      target: runtime
     ports:
       - "8000:8000"
-    volumes:
-      - ./backend/src:/app/src
     environment:
-      - DATABASE_URL=postgresql+asyncpg://swara:swara@postgres:5432/swara
-      - REDIS_URL=redis://redis:6379/0
-      - ENVIRONMENT=development
+      - DATABASE_URL=postgresql+asyncpg://swara:${POSTGRES_PASSWORD:-swara}@postgres:5432/swara
+      # FIX: Redis URL now includes password
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      # FIX: These now REQUIRED — no hardcoded fallback in config.py
+      - SECRET_KEY=${SECRET_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-1.5-flash}
+      - WORKERS=${WORKERS:-4}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     networks:
       - swara-network
+    restart: unless-stopped
 
   postgres:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     environment:
       POSTGRES_USER: swara
-      POSTGRES_PASSWORD: swara
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-swara}
       POSTGRES_DB: swara
     ports:
       - "5432:5432"
@@ -37,15 +43,24 @@ services:
       retries: 5
     networks:
       - swara-network
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
+    # FIX: Redis now requires a password
+    command: redis-server --requirepass ${REDIS_PASSWORD:-changeme}
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     networks:
       - swara-network
+    restart: unless-stopped
 
 volumes:
   postgres_data:

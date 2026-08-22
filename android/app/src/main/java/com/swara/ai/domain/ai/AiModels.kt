@@ -1,9 +1,9 @@
 package com.swara.ai.domain.ai
 
-import android.graphics.Bitmap
-
 /**
  * Phase 30 — Domain models for AI request/response.
+ * Phase 2 KMP Upgrade — Replaced android.graphics.Bitmap with ByteArray
+ * so this file compiles for both Android and iOS targets.
  *
  * These are provider-agnostic. Each client adapter translates to the
  * provider's specific wire format before sending.
@@ -18,10 +18,30 @@ enum class MessageRole { SYSTEM, USER, ASSISTANT, TOOL }
 data class ChatMessage(
     val role: MessageRole,
     val content: String,
-    val imageData: Bitmap? = null,       // multimodal: attach image to user turn
-    val toolCallId: String? = null,      // for TOOL role responses
+    /** Multimodal: attach image to user turn. 
+     *  ByteArray is KMP-compatible (vs android.graphics.Bitmap which is Android-only). 
+     *  Format: raw JPEG or PNG bytes. Platform layer handles encoding from camera frames. */
+    val imageBytes: ByteArray? = null,
+    val toolCallId: String? = null,
     val toolName: String? = null
-)
+) {
+    // ByteArray needs explicit equals/hashCode for data class correctness
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ChatMessage) return false
+        return role == other.role && content == other.content &&
+            imageBytes.contentEquals(other.imageBytes ?: byteArrayOf()) &&
+            toolCallId == other.toolCallId && toolName == other.toolName
+    }
+    override fun hashCode(): Int {
+        var result = role.hashCode()
+        result = 31 * result + content.hashCode()
+        result = 31 * result + (imageBytes?.contentHashCode() ?: 0)
+        result = 31 * result + (toolCallId?.hashCode() ?: 0)
+        result = 31 * result + (toolName?.hashCode() ?: 0)
+        return result
+    }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Request

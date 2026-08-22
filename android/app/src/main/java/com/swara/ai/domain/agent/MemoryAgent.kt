@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 34 — Memory Agent.
@@ -19,8 +17,7 @@ import javax.inject.Singleton
  * Runs asynchronously after conversations to extract and store long-term 
  * semantic memories (preferences, facts, events) using the [AiRouter].
  */
-@Singleton
-class MemoryAgent @Inject constructor(
+class MemoryAgent (
     private val aiRouter: AiRouter,
     private val memoryRepository: MemoryRepository
 ) : Agent {

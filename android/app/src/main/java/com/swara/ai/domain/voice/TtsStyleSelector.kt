@@ -1,8 +1,6 @@
 package com.swara.ai.domain.voice
 
 import android.util.Log
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 32 — TTS Style Selector.
@@ -13,8 +11,7 @@ import javax.inject.Singleton
  *
  * Content type detection is heuristic-based (no extra AI call needed).
  */
-@Singleton
-class TtsStyleSelector @Inject constructor() {
+class TtsStyleSelector () {
 
     companion object {
         private const val TAG = "TtsStyleSelector"

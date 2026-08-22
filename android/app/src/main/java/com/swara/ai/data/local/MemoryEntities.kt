@@ -2,6 +2,9 @@ package com.swara.ai.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.swara.ai.domain.memory.MemorySensitivity
+import com.swara.ai.domain.memory.MemorySource
+import com.swara.ai.domain.memory.MemoryType
 
 /** A single conversation turn stored locally for history and memory retrieval. */
 @Entity(tableName = "conversations")
@@ -20,11 +23,11 @@ data class MemoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val content: String,
     val summary: String = "",
-    val type: MemoryType = MemoryType.LONG_TERM,
+    val type: MemoryType = MemoryType.SEMANTIC,
+    val sensitivity: MemorySensitivity = MemorySensitivity.NORMAL,
+    val source: MemorySource = MemorySource.AI_INFERRED,
     val pinned: Boolean = false,
     val timestamp: Long = System.currentTimeMillis(),
-    /** Serialised float array (base64) for future vector search. */
+    /** Serialised float array (base64 or JSON) for future vector search. */
     val embeddingBlob: String = ""
 )
-
-enum class MemoryType { SHORT_TERM, LONG_TERM, PREFERENCE, EVENT }

@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Phase 38 — Room-backed implementation of [LearningRepository].
@@ -21,8 +19,7 @@ import javax.inject.Singleton
  * compact storage in a single Room column — avoiding over-normalisation
  * for data that is always read in full.
  */
-@Singleton
-class LearningRepositoryImpl @Inject constructor(
+class LearningRepositoryImpl (
     private val db: SwaraDatabase
 ) : LearningRepository {
 

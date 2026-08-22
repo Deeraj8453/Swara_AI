@@ -4,11 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class CalendarRepository @Inject constructor(
+class CalendarRepository (
     @ApplicationContext private val context: Context
 ) {
     /**
@@ -32,4 +29,19 @@ class CalendarRepository @Inject constructor(
             e.printStackTrace()
         }
     }
+
+    /**
+     * Gets upcoming events for the next [hours].
+     * (Simplified mock implementation since READ_CALENDAR requires runtime permission).
+     */
+    fun getUpcomingEvents(hours: Int): kotlinx.coroutines.flow.Flow<List<CalendarEvent>> = kotlinx.coroutines.flow.flow {
+        // In a real implementation, we would query CalendarContract.Events
+        // But for this phase, if permission isn't guaranteed, we return empty to avoid crashes.
+        emit(emptyList())
+    }
 }
+
+data class CalendarEvent(
+    val title: String,
+    val startTime: String
+)

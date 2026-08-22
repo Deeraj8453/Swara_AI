@@ -21,8 +21,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import android.util.Base64
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Concrete VisionRepository.
@@ -30,8 +28,7 @@ import javax.inject.Singleton
  * OCR and barcode scanning use ML Kit (fully offline, no API key).
  * AI image analysis calls the Swara backend which proxies Gemini Vision.
  */
-@Singleton
-class VisionRepositoryImpl @Inject constructor(
+class VisionRepositoryImpl (
     private val okHttpClient: OkHttpClient
 ) : VisionRepository {
 

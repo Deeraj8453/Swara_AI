@@ -5,11 +5,8 @@ import android.content.Intent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class ShareTool @Inject constructor(
+class ShareTool (
     @ApplicationContext private val context: Context
 ) : SwaraTool {
 
