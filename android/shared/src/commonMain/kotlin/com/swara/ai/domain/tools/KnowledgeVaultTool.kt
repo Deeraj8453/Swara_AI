@@ -5,9 +5,7 @@ import com.swara.ai.domain.repository.MemoryRepository
 import kotlinx.coroutines.flow.firstOrNull
 
 /**
- *  — Knowledge Vault (RAG) Tool.
- * 
- * Allows the PlannerAgent to interact with the user's long-term memory via Semantic Search.
+ * KnowledgeVaultTool.kt
  */
 class KnowledgeVaultTool (
     private val memoryRepository: MemoryRepository

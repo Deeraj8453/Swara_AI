@@ -8,16 +8,7 @@ import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- *  — Swara Metrics (Observability 2.0).
- *
- * In-memory ring-buffer based metrics tracking for real-time observability.
- * Tracks latency, error rates, token usage, and tool failure rates without
- * requiring an external monitoring service.
- *
- * Metrics are exposed as [StateFlow] so any UI or diagnostics screen can
- * observe them in real time.
- *
- * No PII is stored in metrics. All data is aggregate/statistical.
+ * SwaraMetrics.kt
  */
 class SwaraMetrics () {
 

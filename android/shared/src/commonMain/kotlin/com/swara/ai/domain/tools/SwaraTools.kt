@@ -8,11 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Base interface every Swara tool / plugin implements.
- * Tools are invoked when the AI response stream contains a [TOOL_CALL:{name,...}] block.
- *
- * every tool declares its [riskLevel] and [auditPolicy].
- * Existing tools inherit safe defaults (LOW risk, no confirmation required).
+ * SwaraTools.kt
  */
 interface SwaraTool {
     val name: String

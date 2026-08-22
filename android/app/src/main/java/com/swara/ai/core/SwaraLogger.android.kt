@@ -3,10 +3,7 @@ package com.swara.ai.core
 import android.util.Log
 
 /**
- *  — KMP Logger (Android actual implementation)
- *
- * Wraps android.util.Log. This file lives in the androidMain source set.
- * The iOS actual implementation will use NSLog/OSLog.
+ * SwaraLogger.android.kt
  */
 actual object SwaraLogger {
     actual fun v(tag: String, msg: String) = Log.v(tag, msg).let { Unit }

@@ -79,8 +79,8 @@ class GoogleWorkspaceIntegration (
     }
 
     /**
-     * Helper for agents to get a valid token before making API calls.
-     */
+ * GoogleWorkspaceIntegration.kt
+ */
     suspend fun getValidAccessToken(): String? {
         if (!isAuthenticated()) return null
         

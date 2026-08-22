@@ -11,7 +11,9 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-/** Result of a biometric authentication attempt. */
+/**
+ * BiometricAuthManager.kt
+ */
 sealed class BiometricResult {
     object Success : BiometricResult()
     data class Error(val code: Int, val message: String) : BiometricResult()

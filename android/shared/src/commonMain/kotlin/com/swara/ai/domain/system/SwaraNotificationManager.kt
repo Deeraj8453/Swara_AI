@@ -41,8 +41,8 @@ class SwaraNotificationManager (
     }
 
     /**
-     * Posts a proactive suggestion notification.
-     */
+ * SwaraNotificationManager.kt
+ */
     fun showProactiveSuggestion(title: String, message: String, intentAction: String) {
         // Main tap intent (just opens the app for now)
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)

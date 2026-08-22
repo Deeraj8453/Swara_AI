@@ -9,13 +9,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- *  — KeystoreManager
- *
- * Provides authenticated AES-256-GCM encryption / decryption backed by the
- * Android Hardware-Backed Keystore.
- *
- * Keys never leave the secure hardware enclave and are automatically
- * invalidated if the device's biometric / lock-screen credentials change.
+ * KeystoreManager.kt
  */
 class KeystoreManager () {
 

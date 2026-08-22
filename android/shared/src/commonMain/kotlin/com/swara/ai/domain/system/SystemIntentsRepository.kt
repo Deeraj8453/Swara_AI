@@ -10,9 +10,8 @@ class SystemIntentsRepository (
     @ApplicationContext private val context: Context
 ) {
     /**
-     * Launches the default dialer app pre-filled with the number.
-     * Does NOT require CALL_PHONE permission.
-     */
+ * SystemIntentsRepository.kt
+ */
     fun launchDialer(phoneNumber: String) {
         val intent = Intent(Intent.ACTION_DIAL).apply {
             data = Uri.parse("tel:$phoneNumber")

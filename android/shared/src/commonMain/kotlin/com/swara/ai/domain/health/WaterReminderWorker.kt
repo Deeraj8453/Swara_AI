@@ -18,9 +18,7 @@ import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
 
 /**
- * drinking reminder
- * every 2 hours (configurable). Uses a heads-up notification with no internet
- * required — entirely offline.
+ * WaterReminderWorker.kt
  */
 @HiltWorker
 class WaterReminderWorker @AssistedInject constructor(

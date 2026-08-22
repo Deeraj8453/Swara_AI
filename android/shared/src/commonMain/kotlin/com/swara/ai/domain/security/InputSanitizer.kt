@@ -2,16 +2,7 @@ package com.swara.ai.domain.security
 
 
 /**
- *  — Input Sanitizer.
- *
- * First line of defense: cleans raw user input before it reaches any AI model
- * or tool dispatcher. Prevents:
- *   • Null-byte injection
- *   • Unicode homoglyph / steganographic attacks
- *   • Excessively long inputs that could cause DoS
- *   • Control-character injection
- *
- * This runs BEFORE PromptInjectionDetector.
+ * InputSanitizer.kt
  */
 class InputSanitizer () {
 

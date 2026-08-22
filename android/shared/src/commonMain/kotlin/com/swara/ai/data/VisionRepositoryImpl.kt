@@ -23,10 +23,7 @@ import java.io.ByteArrayOutputStream
 import android.util.Base64
 
 /**
- * Concrete VisionRepository.
- *
- * OCR and barcode scanning use ML Kit (fully offline, no API key).
- * AI image analysis calls the Swara backend which proxies Gemini Vision.
+ * VisionRepositoryImpl.kt
  */
 class VisionRepositoryImpl (
     private val okHttpClient: OkHttpClient

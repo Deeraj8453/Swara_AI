@@ -3,7 +3,9 @@ package com.swara.ai.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/** A note created by the user via voice or text. */
+/**
+ * ProductivityEntities.kt
+ */
 @Entity(tableName = "notes")
 data class NoteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

@@ -8,8 +8,7 @@ import org.junit.Ignore
 import org.junit.Test
 
 /**
- * Tool implementations.
- * These tests run on the JVM (no Android dependency) — all tools are pure Kotlin.
+ * ToolsTest.kt
  */
 class CalculatorToolTest {
 

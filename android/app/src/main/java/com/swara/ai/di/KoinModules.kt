@@ -11,8 +11,7 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 /**
- * Koin DI Modules
- * Replaces Hilt.
+ * KoinModules.kt
  */
 
 val appModule = module {

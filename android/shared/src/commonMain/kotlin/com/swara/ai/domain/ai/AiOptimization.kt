@@ -19,13 +19,7 @@ import java.security.MessageDigest
 // ── PromptOptimizer ───────────────────────────────────────────────────────────
 
 /**
- * Rewrites user prompts to be more effective for LLMs.
- *
- * Techniques applied:
- *  1. Adds persona prefix for domain-specific queries.
- *  2. Requests step-by-step reasoning for complex questions.
- *  3. Removes filler words that inflate token count.
- *  4. Enforces language consistency.
+ * AiOptimization.kt
  */
 class PromptOptimizer () {
 

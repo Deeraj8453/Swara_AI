@@ -7,16 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- *  — Vision Pipeline.
- *
- * Orchestrates the full image understanding pipeline:
- *   CameraX frame / Gallery Bitmap
- *     → OCR (if text expected)
- *     → Object Detection (ML Kit)
- *     → Scene Understanding (AI vision model)
- *     → Structured result
- *
- * Each stage is optional — callers specify which capabilities they need.
+ * VisionPipeline.kt
  */
 class VisionPipeline (
     private val aiRouter: AiRouter

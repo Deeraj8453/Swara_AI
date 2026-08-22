@@ -19,19 +19,7 @@ import okhttp3.WebSocketListener
 import org.json.JSONObject
 
 /**
- * Production-grade OkHttp WebSocket client for the Swara AI chat stream.
- *
- * Features:
- *   • Automatic reconnection with exponential backoff (1s → 2s → 4s → max 30s)
- *   • Heartbeat ping every 25 seconds (server closes idle connections at 30s)
- *   • Emits a [WsEvent] flow consumed by [StreamingChatRepository]
- *   • Thread-safe: all mutations happen on [Dispatchers.IO]
- *
- * Protocol (text frames, JSON):
- *   Send: {"text": "...", "preferred_language": "en-US", "auto_detect": true}
- *   Receive token:  {"token": "..."}
- *   Receive done:   {"event": "turn_complete"}
- *   Receive error:  {"error": "..."}
+ * SwaraWebSocketClient.kt
  */
 sealed class WsEvent {
     data class Token(val text: String) : WsEvent()

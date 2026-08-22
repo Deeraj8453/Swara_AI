@@ -10,18 +10,7 @@ import com.swara.ai.domain.audit.AuditEventDao
 import com.swara.ai.domain.audit.AuditEventEntity
 
 /**
- * Central Room database for Swara AI.
- *
- * Version history:
- *   v1 — Initial schema
- *   v2 — Added ConversationEntity, MemoryEntity, NoteEntity, TodoEntity
- *   v3 — Added AiUsageEvent for telemetry ()
- *   v4 — Added MockInterviewSessionEntity, QuizSessionEntity, StudyPlanEntity ()
- *        Added HabitEntity (), TripPlanEntity, ExpenseEntity ()
- *   v5 — Added AiResponseCacheEntity (), AuditEventEntity ()
- *
- * Migration strategy: destructive fallback during development.
- * Add explicit migrations before first production Play Store release.
+ * SwaraDatabase.kt
  */
 @Database(
     entities = [

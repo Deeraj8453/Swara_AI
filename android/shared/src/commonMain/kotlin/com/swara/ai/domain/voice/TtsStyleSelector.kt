@@ -3,13 +3,7 @@ package com.swara.ai.domain.voice
 import android.util.Log
 
 /**
- *  — TTS Style Selector.
- *
- * Selects the appropriate TTS voice style based on response content type.
- * This maps to Android TextToSpeech pitch/rate parameters and optional
- * SSML styling for providers that support it (e.g., Gemini TTS, ElevenLabs).
- *
- * Content type detection is heuristic-based (no extra AI call needed).
+ * TtsStyleSelector.kt
  */
 class TtsStyleSelector () {
 

@@ -6,7 +6,9 @@ import com.swara.ai.domain.memory.MemorySensitivity
 import com.swara.ai.domain.memory.MemorySource
 import com.swara.ai.domain.memory.MemoryType
 
-/** A single conversation turn stored locally for history and memory retrieval. */
+/**
+ * MemoryEntities.kt
+ */
 @Entity(tableName = "conversations")
 data class ConversationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

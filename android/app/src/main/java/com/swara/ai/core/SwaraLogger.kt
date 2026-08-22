@@ -1,15 +1,7 @@
 package com.swara.ai.core
 
 /**
- *  — KMP Logger (expect declaration)
- *
- * This interface is declared in the shared module. Each target platform
- * provides a concrete `actual` implementation:
- *   • Android  → android.util.Log
- *   • iOS      → NSLog / OSLog
- *
- * All domain-layer code uses this instead of android.util.Log directly,
- * making the shared module compilable for both targets.
+ * SwaraLogger.kt
  */
 expect object SwaraLogger {
     fun v(tag: String, msg: String)

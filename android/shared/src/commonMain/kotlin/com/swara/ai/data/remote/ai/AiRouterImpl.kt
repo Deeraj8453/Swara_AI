@@ -9,17 +9,7 @@ import kotlinx.coroutines.flow.onEach
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- *  — AI Router Implementation.
- *
- * Routing algorithm:
- *   1. Check capability requirements (vision, function calling).
- *   2. Check runtime overrides (admin panel / settings).
- *   3. Score remaining providers by: latency (EMA) + cost + task affinity.
- *   4. Try providers in score order; fall back on [AiResponse.ProviderError].
- *   5. Emit [AiResponse.FatalError] only if all providers fail.
- *
- * Latency tracking: exponential moving average (α=0.3) per provider.
- * Updated on every [AiResponse.Complete] emission.
+ * AiRouterImpl.kt
  */
 class AiRouterImpl (
     private val geminiClient: GeminiClient,

@@ -7,12 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for [PromptInjectionDetector].
- *
- * Covers:
- *   • True positive: known attack patterns → BLOCKED/SUSPICIOUS
- *   • True negative: normal user input → SAFE
- *   • Edge cases: empty input, boundary score
+ * PromptInjectionDetectorTest.kt
  */
 class PromptInjectionDetectorTest {
 

@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for [MemoryPrivacyFilter].
+ * MemoryPrivacyFilterTest.kt
  */
 class MemoryPrivacyFilterTest {
 

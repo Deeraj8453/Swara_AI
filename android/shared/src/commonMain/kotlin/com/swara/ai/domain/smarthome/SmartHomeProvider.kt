@@ -29,11 +29,7 @@ data class SmartHomeCommand(
 )
 
 /**
- * Abstract provider interface for a smart home platform.
- *
- * Implementations may connect to Google Home SDK, Matter, or any custom hub.
- * The current [StubSmartHomeProvider] supplies in-memory test data so the
- * rest of the app can be built and tested without real hardware.
+ * SmartHomeProvider.kt
  */
 interface SmartHomeProvider {
     fun getDevices(): Flow<List<SmartHomeDevice>>

@@ -8,11 +8,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 /**
- * Application class for Swara AI.
- *
- * Responsibilities:
- *   • Firebase / Crashlytics initialisation ()
- *   • StrictMode in debug builds ()
+ * SwaraApplication.kt
  */
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder

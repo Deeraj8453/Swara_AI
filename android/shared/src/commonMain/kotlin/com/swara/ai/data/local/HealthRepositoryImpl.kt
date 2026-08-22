@@ -8,11 +8,7 @@ import org.json.JSONArray
 import java.util.UUID
 
 /**
- * backed implementation of [HealthRepository].
- *
- * Habit completions are stored as a JSON array of epoch-day strings
- * (e.g. ["2024-08-01", "2024-08-02"]) to allow streak calculation without
- * additional join tables.
+ * HealthRepositoryImpl.kt
  */
 class HealthRepositoryImpl (
     private val db: SwaraDatabase

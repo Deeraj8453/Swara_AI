@@ -12,21 +12,7 @@ import kotlinx.coroutines.flow.map
 private val Context.featureFlagStore by preferencesDataStore(name = "feature_flags")
 
 /**
- *  — Feature Flag Manager.
- *
- * Remote-config-backed feature flag system. Allows safe progressive rollout
- * of new features without a full release:
- *
- *   Internal → 1% → 5% → 10% → 25% → 50% → 100%
- *
- * Primary source: Firebase Remote Config (when available).
- * Fallback: Local DataStore overrides (for QA and dev).
- * Final fallback: Compile-time defaults (always safe=conservative values).
- *
- * Usage:
- * ```kotlin
- * val isEnabled = featureFlagManager.isEnabled(FeatureFlag.WAKE_WORD_V2)
- * ```
+ * FeatureFlagManager.kt
  */
 class FeatureFlagManager (
     @ApplicationContext private val context: Context

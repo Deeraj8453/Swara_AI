@@ -9,9 +9,8 @@ class ContactsRepository (
     @ApplicationContext private val context: Context
 ) {
     /**
-     * Launches the system Contact Picker.
-     * Does not require READ_CONTACTS permission since we are using the system picker.
-     */
+ * ContactsRepository.kt
+ */
     fun launchContactPicker() {
         val intent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

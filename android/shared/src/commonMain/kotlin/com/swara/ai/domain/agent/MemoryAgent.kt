@@ -12,10 +12,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 
 /**
- *  — Memory Agent.
- *
- * Runs asynchronously after conversations to extract and store long-term 
- * semantic memories (preferences, facts, events) using the [AiRouter].
+ * MemoryAgent.kt
  */
 class MemoryAgent (
     private val aiRouter: AiRouter,

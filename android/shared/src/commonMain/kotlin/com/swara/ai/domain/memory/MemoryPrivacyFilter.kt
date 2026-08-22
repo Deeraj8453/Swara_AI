@@ -3,34 +3,7 @@ package com.swara.ai.domain.memory
 import android.util.Log
 
 /**
- *  — Memory Privacy Firewall.
- *
- * Enforces a strict separation between what Swara knows and what it is allowed
- * to automatically include in an LLM context window.
- *
- * Architecture:
- *   Memory Store
- *       ↓
- *   MemoryPrivacyFilter     ← This class
- *       ↓
- *   Relevance Scorer        ← Topic matching
- *       ↓
- *   LLM Context Builder     ← Formatted prompt injection
- *
- * Rules:
- *   1. [MemorySensitivity.RESTRICTED] memories → NEVER included automatically.
- *      User can request them explicitly ("What do you know about my health?")
- *
- *   2. [MemorySensitivity.SENSITIVE] memories → Only included if:
- *      a. The user has enabled "Include personal context" in settings, AND
- *      b. The memory is topically relevant to the current query
- *
- *   3. [MemorySensitivity.NORMAL] memories → Included if relevant to query.
- *
- *   4. Regardless of sensitivity, each LLM context gets at most [MAX_MEMORIES_PER_CONTEXT]
- *      memory entries to prevent token bloat.
- *
- *   5. [MemoryType.WORKING] memories are always included (they are the session context).
+ * MemoryPrivacyFilter.kt
  */
 class MemoryPrivacyFilter () {
 

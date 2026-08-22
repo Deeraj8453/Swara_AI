@@ -7,19 +7,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 
 /**
- *  — Root Detection Utility.
- *
- * Checks multiple signals for a potentially compromised device.
- * No single check is definitive — a combination of signals is used.
- *
- * On detection, the app should:
- *   1. Show a warning to the user.
- *   2. Disable sensitive features (biometrics, clipboard auto-paste).
- *   3. Optionally block session creation (per business policy).
- *
- * Note: Root detection can be circumvented by sophisticated users — it raises
- * the bar but is not a hard security boundary. Combine with Play Integrity API
- * for production hardening.
+ * RootDetectionUtil.kt
  */
 class RootDetectionUtil (
     @ApplicationContext private val context: Context

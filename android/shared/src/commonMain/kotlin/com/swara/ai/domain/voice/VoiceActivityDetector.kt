@@ -5,25 +5,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /**
- *  — Voice Activity Detector (VAD).
- *
- * Energy-based VAD with adaptive noise floor tracking.
- *
- * Algorithm:
- *   1. Compute RMS energy of each PCM audio frame (16-bit, 16kHz).
- *   2. Convert to dBFS (decibels relative to full scale).
- *   3. Maintain a rolling noise floor via exponential moving average.
- *   4. Speech is detected when energy exceeds noise floor + [speechThresholdDb].
- *   5. Apply onset/offset hold counters to prevent fragmented detections.
- *
- * Typical settings:
- *   - [frameSizeMs] = 20ms frames (320 samples at 16kHz)
- *   - [speechThresholdDb] = 12 dB above noise floor
- *   - [speechOnsetFrames] = 3 consecutive frames → speech start
- *   - [speechOffsetFrames] = 25 frames of silence → speech end (~500ms)
- *
- * This is intentionally simple and works well for near-field mobile mic input.
- * For far-field or noisy environments, use WebRTC VAD via JNI.
+ * VoiceActivityDetector.kt
  */
 class VoiceActivityDetector () {
 

@@ -29,22 +29,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Always-on foreground service that streams microphone audio to [WakeWordDetector].
- *
- * Lifecycle:
- *   • Started by [WakeWordReceiver] on BOOT_COMPLETED
- *   • Started manually when the user enables wake word in Settings
- *   • Stopped when the user disables wake word
- *   • Recovers automatically from AudioRecord errors (re-initialises after 2s)
- *
- * Battery optimisation:
- *   • Uses a PARTIAL_WAKE_LOCK — CPU stays on, screen can turn off
- *   • AudioRecord processes in 30ms chunks (very low CPU overhead)
- *   • When a detection fires the service pauses audio for 3s (cooldown window
- *     is enforced by WakeWordDetector; service mirrors this via [pauseAfterDetection])
- *
- * Permissions required (declared in AndroidManifest):
- *   RECORD_AUDIO, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MICROPHONE
+ * WakeWordService.kt
  */
 @AndroidEntryPoint
 class WakeWordService : Service() {

@@ -8,8 +8,8 @@ class ShareRepository (
     @ApplicationContext private val context: Context
 ) {
     /**
-     * Launches the system Share Sheet.
-     */
+ * ShareRepository.kt
+ */
     fun shareText(text: String, title: String = "Share via") {
         val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND

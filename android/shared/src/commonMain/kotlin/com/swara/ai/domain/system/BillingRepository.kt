@@ -26,18 +26,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- *  — Google Play Billing integration.
- *
- * Plans:
- *   • swara_pro_monthly   — Pro monthly subscription
- *   • swara_pro_yearly    — Pro annual subscription (discounted)
- *   • swara_enterprise    — Enterprise plan
- *
- * Usage:
- *   1. Call [connect] once (done automatically on init).
- *   2. Observe [purchaseState] to react to subscription changes.
- *   3. Call [startSubscription] from an Activity context to launch billing flow.
- *   4. Call [restorePurchases] to verify existing purchases.
+ * BillingRepository.kt
  */
 class BillingRepository (
     @ApplicationContext private val context: Context

@@ -16,9 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Monitors device battery level and power-save state.
- * Consumers can observe [batteryPercent] and [isPowerSaveMode] to
- * throttle background work (e.g. skip wake word processing below 10%).
+ * PerformanceUtils.kt
  */
 class BatteryOptimizer () {
 

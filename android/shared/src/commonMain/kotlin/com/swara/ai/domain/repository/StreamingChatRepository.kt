@@ -3,9 +3,7 @@ package com.swara.ai.domain.repository
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Contract for the realtime streaming chat feature.
- * Implementations connect to the backend WebSocket and translate [WsEvent] frames
- * into domain-level [StreamChunk] objects.
+ * StreamingChatRepository.kt
  */
 interface StreamingChatRepository {
     /** Open the persistent WebSocket connection. */

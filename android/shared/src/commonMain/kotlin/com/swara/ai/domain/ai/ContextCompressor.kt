@@ -3,17 +3,7 @@ package com.swara.ai.domain.ai
 import android.util.Log
 
 /**
- *  — Context Compressor.
- *
- * Large Language Models have fixed context windows (e.g., 128k tokens for Gemini Flash).
- * This compressor ensures conversation history stays within the [maxTokens] budget by:
- *
- *   1. Always keeping the system prompt + last [keepLastN] turns intact.
- *   2. Summarizing older turns into a single ASSISTANT message using the AI router.
- *   3. Estimating token counts via a fast character-based heuristic (4 chars ≈ 1 token).
- *
- * The [AiRouter] is NOT injected here (circular dependency risk). Instead,
- * the summarization is triggered externally by [StreamingChatRepositoryImpl].
+ * ContextCompressor.kt
  */
 class ContextCompressor () {
 

@@ -9,7 +9,9 @@ import java.util.UUID
 //  — Learning Assistant Room Entities
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Stores a mock interview session and its per-question transcript. */
+/**
+ * LearningEntities.kt
+ */
 @Entity(tableName = "mock_interview_sessions")
 data class MockInterviewSessionEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),

@@ -1,9 +1,7 @@
 package com.swara.ai.core
 
 /**
- *  — KMP Logger (shared expect declaration)
- * Android actual: android.util.Log
- * iOS actual: platform.Foundation.NSLog
+ * SwaraLogger.kt
  */
 expect object SwaraLogger {
     fun v(tag: String, msg: String)

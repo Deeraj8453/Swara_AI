@@ -4,7 +4,7 @@ import android.os.Build
 import com.swara.ai.BuildConfig
 
 /**
- *  — SwaraPlatform (Android actual)
+ * SwaraPlatform.android.kt
  */
 actual object SwaraPlatform {
     actual val name: String

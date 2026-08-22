@@ -23,17 +23,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Named
 
 /**
- *  — OpenAI API client adapter.
- *
- * Supports:
- *   • Chat completions with streaming (SSE)
- *   • Vision: base64-encoded images in message content array
- *   • Function calling (tools)
- *   • Text embeddings (text-embedding-3-small)
- *
- * Endpoints:
- *   • POST /v1/chat/completions
- *   • POST /v1/embeddings
+ * OpenAiClient.kt
  */
 class OpenAiClient (
     private val httpClient: OkHttpClient,

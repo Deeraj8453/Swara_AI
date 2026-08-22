@@ -12,11 +12,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * backed implementation of [TravelRepository].
- *
- * Complex nested data (itinerary, packing list) is serialised to JSON
- * stored in a single column — simpler than junction tables for data that
- * is always read in its entirety.
+ * TravelRepositoryImpl.kt
  */
 class TravelRepositoryImpl (
     private val db: SwaraDatabase

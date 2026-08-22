@@ -10,8 +10,7 @@ import androidx.core.app.NotificationCompat
 import com.swara.ai.MainActivity
 
 /**
- * Receives [AlarmRepository.ACTION_ALARM] broadcasts and posts a heads-up notification.
- * Must be registered in AndroidManifest.
+ * AlarmBroadcastReceiver.kt
  */
 class AlarmBroadcastReceiver : BroadcastReceiver() {
     companion object {

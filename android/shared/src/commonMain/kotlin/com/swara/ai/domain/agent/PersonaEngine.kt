@@ -2,9 +2,7 @@ package com.swara.ai.domain.agent
 
 
 /**
- *  — Persona Engine
- * 
- * Manages the built-in personas available in Swara AI.
+ * PersonaEngine.kt
  */
 class PersonaEngine () {
 

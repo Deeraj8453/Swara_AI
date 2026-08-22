@@ -19,7 +19,9 @@ import com.swara.ai.domain.system.SystemIntentsRepository
 class MainActivity : ComponentActivity() {
 
     companion object {
-        /** Extra set by WakeWordService when it wakes the user into chat. */
+        /**
+ * MainActivity.kt
+ */
         const val EXTRA_WAKE_WORD_TRIGGERED = "extra_wake_word_triggered"
     }
 

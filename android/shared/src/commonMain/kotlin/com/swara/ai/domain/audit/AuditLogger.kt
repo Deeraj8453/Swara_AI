@@ -10,23 +10,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
- *  — Production Audit Logger.
- *
- * Records every significant AI action to the immutable [AuditEventEntity] store.
- * Logging is always fire-and-forget — it never blocks the main execution path.
- *
- * Automatic retention: audit events older than 90 days are purged on startup.
- *
- * Usage:
- * ```kotlin
- * auditLogger.log(
- *     action = "Send SMS to +91-98765-43210",
- *     toolName = "send_sms",
- *     riskLevel = ToolRiskLevel.HIGH,
- *     confirmed = true,
- *     outcome = AuditOutcome.SUCCESS
- * )
- * ```
+ * AuditLogger.kt
  */
 class AuditLogger (
     private val auditEventDao: AuditEventDao

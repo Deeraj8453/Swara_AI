@@ -6,21 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- *  — Voice Privacy Manager.
- *
- * Manages the microphone listening state and surfaces it to the UI as a
- * real-time StateFlow. This ensures the user always knows when Swara
- * has an active microphone session.
- *
- * Privacy principles:
- *   • Microphone state is always observable from the UI
- *   • State transitions are logged for debugging
- *   • The manager exposes a "forget session" signal for privacy-clearing
- *
- * Used by:
- *   • [WakeWordService] — to signal wake word listening
- *   • [VoiceEngine] — to signal active voice input capture
- *   • Chat UI — to show 🎙️ listening indicator
+ * VoicePrivacyManager.kt
  */
 class VoicePrivacyManager () {
 

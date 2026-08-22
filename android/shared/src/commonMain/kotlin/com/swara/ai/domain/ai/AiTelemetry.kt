@@ -11,10 +11,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * token usage + cost tracking + latency monitoring.
- *
- * Every AI call is logged to the [AiUsageEvent] Room table so the admin dashboard
- * can display per-user cost, total token spend, and provider breakdown.
+ * AiTelemetry.kt
  */
 
 // ─────────────────────────────────────────────────────────────────────────────

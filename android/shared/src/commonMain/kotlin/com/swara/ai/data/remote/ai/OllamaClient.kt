@@ -15,15 +15,7 @@ import org.json.JSONObject
 import javax.inject.Named
 
 /**
- *  — Ollama local LLM client.
- *
- * Connects to a locally-running Ollama server (default: http://localhost:11434).
- * Useful for:
- *   • Development without API costs
- *   • Privacy-sensitive use cases (all inference on-device or on local network)
- *   • Offline mode fallback
- *
- * Ollama streaming: POST /api/chat with stream=true returns NDJSON.
+ * OllamaClient.kt
  */
 class OllamaClient (
     private val httpClient: OkHttpClient,

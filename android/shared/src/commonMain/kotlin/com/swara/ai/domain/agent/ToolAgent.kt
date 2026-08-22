@@ -10,13 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 import com.swara.ai.domain.repository.SettingsRepository
 
 /**
- *  — Tool Agent.
- *
- * Executes [AgentStep]s that have a [AgentStep.toolName] by routing them
- * through the existing [ToolDispatcher]. Steps without a tool name are
- * executed as AI reasoning (chain-of-thought) using [AiRouter].
- *
- * Supports retry with exponential backoff for transient tool failures.
+ * ToolAgent.kt
  */
 class ToolAgent (
     private val toolDispatcher: ToolDispatcher,

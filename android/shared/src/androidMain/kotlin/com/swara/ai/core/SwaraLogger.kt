@@ -3,7 +3,7 @@ package com.swara.ai.core
 import android.util.Log
 
 /**
- *  — KMP Logger (Android actual)
+ * SwaraLogger.kt
  */
 actual object SwaraLogger {
     actual fun v(tag: String, msg: String) { Log.v(tag, msg) }

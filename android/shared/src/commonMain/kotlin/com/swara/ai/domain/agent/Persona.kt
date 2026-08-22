@@ -1,10 +1,7 @@
 package com.swara.ai.domain.agent
 
 /**
- *  — Persona Engine
- * 
- * Defines how Swara AI should behave, what tone she should use, 
- * and which tools she is allowed to access in this mode.
+ * Persona.kt
  */
 data class Persona(
     val id: String,

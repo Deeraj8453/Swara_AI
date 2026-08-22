@@ -4,14 +4,7 @@ import android.util.Log
 import org.json.JSONObject
 
 /**
- *  — Plugin Registry.
- *
- * Central registry for all [SwaraTool] implementations.
- * Tools are registered at startup. The [ToolDispatcher] calls this to
- * look up and execute tools when the AI stream contains a TOOL_CALL block.
- *
- * Tool call format in the AI stream:
- *   [TOOL_CALL:{"name":"calculator","args":{"expression":"2+2"}}]
+ * ToolRegistry.kt
  */
 class ToolRegistry (
     private val clipboardTool: ClipboardTool,

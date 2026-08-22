@@ -15,7 +15,9 @@ import java.util.UUID
 //  — Health & Fitness Room Entity + DAO
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Tracks daily habits (water, workout, meditation, etc.). */
+/**
+ * HealthEntities.kt
+ */
 @Entity(tableName = "habits")
 data class HabitEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),

@@ -1,34 +1,7 @@
 package com.swara.ai.domain.tools
 
 /**
- *  — Tool Risk Classification.
- *
- * Every [SwaraTool] declares its [ToolRiskLevel]. This determines:
- *   • Whether user confirmation is required before execution
- *   • Whether an audit log entry is generated
- *   • Whether biometric re-authentication is needed
- *
- * Risk table:
- * ┌──────────────────────────────────────────────────────────────────┐
- * │ Action                      │ Risk Level │ Confirmation Required │
- * ├──────────────────────────────────────────────────────────────────┤
- * │ Answer question             │ LOW        │ Never                 │
- * │ Weather / Wiki / Dictionary │ LOW        │ Never                 │
- * │ Calculator / Converter      │ LOW        │ Never                 │
- * │ Read clipboard              │ LOW        │ Never                 │
- * │ Create note / todo          │ LOW        │ Never                 │
- * │ Set alarm / timer           │ MEDIUM     │ On ambiguity          │
- * │ Open app                    │ MEDIUM     │ Never (reversible)    │
- * │ Delete note / todo          │ MEDIUM     │ Confirm               │
- * │ Share content               │ MEDIUM     │ Preview + confirm      │
- * │ Send SMS                    │ HIGH       │ Always                │
- * │ Send email                  │ HIGH       │ Always                │
- * │ Write to clipboard          │ HIGH       │ Always                │
- * │ Camera / screen capture     │ HIGH       │ Always                │
- * │ Make payment                │ CRITICAL   │ Always + Biometric    │
- * │ Delete files                │ CRITICAL   │ Always + Biometric    │
- * │ Change account security     │ CRITICAL   │ Always + Biometric    │
- * └──────────────────────────────────────────────────────────────────┘
+ * ToolRiskLevel.kt
  */
 enum class ToolRiskLevel(
     val requiresConfirmation: Boolean,

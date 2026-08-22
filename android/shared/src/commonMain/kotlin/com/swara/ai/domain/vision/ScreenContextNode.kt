@@ -1,10 +1,7 @@
 package com.swara.ai.domain.vision
 
 /**
- *  — Screen Understanding.
- *
- * Represents a single UI element on the screen (e.g. a button, text field).
- * Extracted via AccessibilityService.
+ * ScreenContextNode.kt
  */
 data class ScreenContextNode(
     val id: String?,

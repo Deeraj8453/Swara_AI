@@ -18,16 +18,7 @@ import java.io.ByteArrayOutputStream
 import javax.inject.Named
 
 /**
- *  — Google Gemini API client.
- *
- * Uses the Gemini REST API (generateContent + streamGenerateContent).
- * Supports:
- *   • Text and multimodal (inline image parts)
- *   • Streaming via Server-Sent Events
- *   • Function declarations
- *
- * Endpoint pattern:
- *   POST https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent
+ * GeminiClient.kt
  */
 class GeminiClient (
     private val httpClient: OkHttpClient,

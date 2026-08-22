@@ -1,11 +1,7 @@
 package com.swara.ai.core
 
 /**
- *  — KMP Logger (iOS actual implementation)
- *
- * This file lives in the iosMain source set.
- * NSLog is bridged from Kotlin via the Kotlin/Native stdlib.
- * For production iOS, consider using OSLog for privacy-safe structured logging.
+ * SwaraLogger.ios.kt
  */
 @Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
 actual object SwaraLogger {

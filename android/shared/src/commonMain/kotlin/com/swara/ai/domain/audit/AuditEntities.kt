@@ -32,7 +32,9 @@ import java.util.UUID
 //   • API keys or tokens
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Immutable result of a tool execution from an audit perspective. */
+/**
+ * AuditEntities.kt
+ */
 enum class AuditOutcome {
     SUCCESS,    // Tool executed and completed normally
     FAILURE,    // Tool threw an exception

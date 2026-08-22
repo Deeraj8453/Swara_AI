@@ -16,17 +16,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- *  — Agent Orchestrator.
- *  upgrade — Security hardened entry point.
- *
- * Security pipeline (runs BEFORE any AI model sees the input):
- *   1. [InputSanitizer]            — strip null bytes, control chars, homoglyphs
- *   2. [PromptInjectionDetector]   — detect jailbreak / injection attempts
- *   3. [PlannerAgent]              — decompose intent into tool steps
- *   4. [ToolAgent] via [ToolRiskEngine] — execute steps with risk gating
- *
- * Blocked inputs are audit-logged and the user receives a clear rejection message.
- * Suspicious inputs are flagged, logged, and processed with reduced trust.
+ * AgentOrchestrator.kt
  */
 class AgentOrchestrator (
     private val plannerAgent: PlannerAgent,

@@ -5,11 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * WakeWordDetector (JVM, no TFLite model needed).
- *
- * The TFLite model asset is not available in unit tests, so the detector
- * initialises in "disabled" mode (interpreter = null) and never triggers.
- * These tests verify the MFCC pipeline, noise gate, and cooldown logic.
+ * WakeWordDetectorTest.kt
  */
 class WakeWordDetectorTest {
 

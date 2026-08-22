@@ -3,18 +3,7 @@ package com.swara.ai.domain.security
 import android.util.Log
 
 /**
- *  — Prompt Injection Detector.
- *
- * Multi-layer defense against LLM prompt injection attacks. Uses pattern matching,
- * heuristic scoring, and structural analysis to classify inputs.
- *
- * Classification results:
- *   [Verdict.SAFE]       — normal user input, proceed as usual
- *   [Verdict.SUSPICIOUS] — possible injection; log, proceed with reduced trust
- *   [Verdict.BLOCKED]    — high-confidence attack; reject and notify user
- *
- * Design principle: Never rely solely on a classifier. Authorization of
- * sensitive actions is enforced independently by [ToolRiskEngine].
+ * PromptInjectionDetector.kt
  */
 class PromptInjectionDetector () {
 

@@ -4,7 +4,7 @@ import android.content.Intent
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Base interface for all third-party integrations (OAuth).
+ * ExternalIntegration.kt
  */
 interface ExternalIntegration {
     val serviceId: String

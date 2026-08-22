@@ -1,14 +1,7 @@
 package com.swara.ai.domain.memory
 
 /**
- *  — Memory Classification Types.
- *
- * Swara's memory system is structured into distinct types and sensitivity levels.
- * These classifications drive:
- *   • What gets stored automatically vs. requiring user approval
- *   • What gets included in LLM context (via [MemoryPrivacyFilter])
- *   • How long memories are retained
- *   • Whether memories can be inferred by the AI or only explicitly stated
+ * MemoryType.kt
  */
 
 /**

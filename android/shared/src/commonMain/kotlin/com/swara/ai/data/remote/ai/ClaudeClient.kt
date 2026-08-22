@@ -18,16 +18,7 @@ import java.io.ByteArrayOutputStream
 import javax.inject.Named
 
 /**
- *  — Anthropic Claude API client.
- *
- * Uses the Messages API with streaming support.
- * Ref: https://docs.anthropic.com/en/api/messages
- *
- * Supports:
- *   • Multi-turn conversations
- *   • Vision (base64 image sources)
- *   • Tool use
- *   • SSE streaming
+ * ClaudeClient.kt
  */
 class ClaudeClient (
     private val httpClient: OkHttpClient,

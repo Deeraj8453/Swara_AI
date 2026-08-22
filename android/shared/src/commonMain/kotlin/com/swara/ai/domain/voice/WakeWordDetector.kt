@@ -18,23 +18,7 @@ import java.nio.channels.FileChannel
 import kotlin.math.sqrt
 
 /**
- * On-device wake word detector using TFLite inference on MFCC features.
- *
- * Audio pipeline:
- *   AudioRecord (16kHz, mono, 16-bit PCM)
- *     → 30ms frames
- *     → MFCC extraction (40 coefficients × 49 frames = 1960-dim vector)
- *     → TFLite model inference
- *     → threshold comparison → wake word event
- *
- * The bundled `wake_word.tflite` was trained on "Hey Swara", "Hi Swara",
- * "Okay Swara". Replace the asset with a production-trained model.
- * TODO: Train production model using Mozilla Common Voice + augmented data.
- *
- * False-positive mitigation:
- *   • 3-second cooldown after each trigger
- *   • Noise gate: frames where RMS < [noiseGateRms] are rejected
- *   • Configurable detection threshold (0.5–0.95)
+ * WakeWordDetector.kt
  */
 class WakeWordDetector (
     @ApplicationContext private val context: Context

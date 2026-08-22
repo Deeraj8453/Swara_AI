@@ -5,10 +5,7 @@ import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
 
 /**
- *  — OAuth Token Manager
- * 
- * Securely stores OAuth Access and Refresh tokens using [KeystoreManager].
- * Encrypted tokens are saved in SharedPreferences.
+ * OAuthTokenManager.kt
  */
 class OAuthTokenManager (
     @ApplicationContext private val context: Context,

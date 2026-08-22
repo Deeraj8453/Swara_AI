@@ -3,7 +3,9 @@ package com.swara.ai.domain.repository
 import android.graphics.Bitmap
 import kotlinx.coroutines.flow.Flow
 
-/** Domain contract for all on-device and cloud vision operations. */
+/**
+ * VisionRepository.kt
+ */
 interface VisionRepository {
     /** ML Kit on-device text recognition (offline). */
     suspend fun recognizeText(bitmap: Bitmap): Result<String>

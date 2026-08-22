@@ -15,8 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
- * Adds a shimmering loading effect to any composable.
- * Useful for skeleton loading screens.
+ * ModifierExt.kt
  */
 fun Modifier.shimmer(
     baseColor: Color = Color.LightGray.copy(alpha = 0.3f),

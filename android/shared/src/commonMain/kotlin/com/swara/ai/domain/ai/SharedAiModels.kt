@@ -3,8 +3,7 @@ package com.swara.ai.domain.ai
 import kotlinx.serialization.Serializable
 
 /**
- * compatible AI domain models.
- * Replaces android-specific types with pure Kotlin equivalents.
+ * SharedAiModels.kt
  */
 
 // ─────────────────────────────────────────────────────────────────────────────

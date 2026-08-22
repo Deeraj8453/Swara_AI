@@ -1,12 +1,7 @@
 package com.swara.ai.domain.ai
 
 /**
- *  — Domain models for AI request/response.
- *  KMP Upgrade — Replaced android.graphics.Bitmap with ByteArray
- * so this file compiles for both Android and iOS targets.
- *
- * These are provider-agnostic. Each client adapter translates to the
- * provider's specific wire format before sending.
+ * AiModels.kt
  */
 
 // ─────────────────────────────────────────────────────────────────────────────

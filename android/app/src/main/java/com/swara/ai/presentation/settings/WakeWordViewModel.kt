@@ -12,8 +12,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel for the Wake Word Settings screen.
- * Reads and writes wake word prefs, starts/stops [WakeWordService] accordingly.
+ * WakeWordViewModel.kt
  */
 class WakeWordViewModel (
     @ApplicationContext private val context: Context,

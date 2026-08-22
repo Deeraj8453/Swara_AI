@@ -3,12 +3,7 @@ import SwiftUI
 // with ComposeView wrapping the shared ChatScreen composable.
 
 /**
- * iOS main ContentView
- *
- * Currently a placeholder. The plan is:
- *  1. Import the SwaraShared XCFramework
- *  2. Initialize PersonaEngine, AgentOrchestrator via Koin from the shared module
- *  3. Display the shared ChatScreen via ComposeUIViewController
+ * ContentView.swift
  */
 struct ContentView: View {
     @State private var message = ""

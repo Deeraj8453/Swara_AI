@@ -11,8 +11,8 @@ class ClipboardRepository (
     private val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     /**
-     * Copies text to the system clipboard.
-     */
+ * ClipboardRepository.kt
+ */
     fun copyToClipboard(label: String, text: String) {
         val clip = ClipData.newPlainText(label, text)
         clipboardManager.setPrimaryClip(clip)

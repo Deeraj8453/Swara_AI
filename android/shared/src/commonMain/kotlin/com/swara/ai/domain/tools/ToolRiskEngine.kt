@@ -11,22 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 /**
- *  — Tool Risk Engine.
- *
- * Central enforcement point for tool execution safety. Sits between the
- * [AgentOrchestrator] and actual tool execution.
- *
- * Decision flow:
- *   LOW risk    → execute immediately
- *   MEDIUM risk → execute immediately but log (confirmation only on ambiguity)
- *   HIGH risk   → suspend until user confirms via [ConfirmationRequest]
- *   CRITICAL    → suspend until user confirms AND biometric auth succeeds
- *
- * The engine emits [ConfirmationRequest] events on its shared flow. The UI
- * must collect these, show a confirmation dialog, then call [submitConfirmation].
- *
- * IMPORTANT: Authorization is enforced HERE, not inside the LLM. The LLM
- * decides WHAT to do; the Risk Engine decides WHETHER it is allowed to.
+ * ToolRiskEngine.kt
  */
 class ToolRiskEngine (
     private val auditLogger: AuditLogger

@@ -8,23 +8,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- *  — IntegrityChecker
- *
- * Wraps the Google Play Integrity API to verify that:
- *   1. The app is genuine (not tampered with).
- *   2. The device is certified (not rooted or in emulator).
- *   3. The license is valid (installed from Play Store).
- *
- * The returned [IntegrityToken] must be sent to your backend for server-side
- * verification against the Play Integrity API. Do NOT verify client-side.
- *
- * SETUP REQUIREMENTS:
- *   1. Enable Play Integrity API in the Google Cloud Console for your project.
- *   2. Replace [CLOUD_PROJECT_NUMBER] with your actual GCP project number.
- *   3. Implement server-side token verification at /api/verify-integrity.
- *
- * References:
- *   https://developer.android.com/google/play/integrity
+ * IntegrityChecker.kt
  */
 class IntegrityChecker () {
 

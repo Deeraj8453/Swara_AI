@@ -16,18 +16,7 @@ import kotlinx.coroutines.flow.first
 import com.swara.ai.domain.repository.SettingsRepository
 
 /**
- *  — Planner Agent.
- *
- * Decomposes a user intent into an ordered list of [AgentStep]s by prompting the
- * AI router with a structured planning prompt. The response is parsed as a JSON plan.
- *
- * Example plan for "Book a flight to Delhi and save the itinerary":
- * ```json
- * {
- *   "steps": [
- *     {"description": "Search for flights to Delhi", "tool": "flight_search", "input": {"destination": "Delhi"}},
- *     {"description": "Present flight options to user"},
- * ```
+ * PlannerAgent.kt
  */
 class PlannerAgent (
     private val aiRouter: AiRouter,

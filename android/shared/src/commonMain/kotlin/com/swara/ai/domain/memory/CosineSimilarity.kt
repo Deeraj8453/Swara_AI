@@ -6,9 +6,7 @@ import java.nio.ByteOrder
 import kotlin.math.sqrt
 
 /**
- *  — The Knowledge Vault (RAG)
- * 
- * High-performance cosine similarity implementation for in-memory vector search.
+ * CosineSimilarity.kt
  */
 object CosineSimilarity {
 

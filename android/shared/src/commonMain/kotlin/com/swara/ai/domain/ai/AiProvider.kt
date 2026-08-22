@@ -1,11 +1,7 @@
 package com.swara.ai.domain.ai
 
 /**
- *  — AI Provider enumeration.
- *
- * Each provider has a unique [id] used for logging, cost tracking, and routing decisions.
- * [supportsStreaming] reflects whether the provider emits token-by-token SSE/WS responses.
- * [supportsVision] indicates image input capability (multimodal).
+ * AiProvider.kt
  */
 enum class AiProvider(
     val id: String,

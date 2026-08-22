@@ -9,24 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- *  — Prompt Template system.
- *
- * Templates are stored as JSON assets in `assets/prompts/`.
- * Each file has the structure:
- * ```json
- * {
- *   "id": "coding_generate",
- *   "version": "1.0.0",
- *   "description": "Code generation with reasoning",
- *   "system": "You are an expert software engineer...",
- *   "user": "Generate {{language}} code for: {{task}}",
- *   "few_shot": [
- *     { "user": "...", "assistant": "..." }
- *   ]
- * }
- * ```
- *
- * Variables in `{{double_braces}}` are substituted at render time.
+ * PromptManager.kt
  */
 data class PromptTemplate(
     val id: String,

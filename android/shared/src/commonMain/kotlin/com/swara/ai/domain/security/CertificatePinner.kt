@@ -4,21 +4,7 @@ import okhttp3.CertificatePinner
 import okhttp3.OkHttpClient
 
 /**
- *  — CertificatePinner
- *
- * Provides an [OkHttpClient] configured with certificate pinning for the
- * Swara backend API. Prevents man-in-the-middle (MITM) attacks even if a
- * trusted CA is compromised.
- *
- * Pins are SHA-256 hashes of the DER-encoded Subject Public Key Info (SPKI)
- * — the `sha256/<base64>` format expected by OkHttp.
- *
- * HOW TO GENERATE PINS:
- *   openssl s_client -connect api.swara.ai:443 -servername api.swara.ai 2>/dev/null \
- *     | openssl x509 -pubkey -noout \
- *     | openssl pkey -pubin -outform DER \
- *     | openssl dgst -sha256 -binary \
- *     | openssl enc -base64
+ * CertificatePinner.kt
  */
 class SwaraCertificatePinner () {
 

@@ -3,25 +3,7 @@ package com.swara.ai.domain.ai
 import kotlinx.coroutines.flow.Flow
 
 /**
- *  — AiRouter interface.
- *
- * The single entry point for all AI inference in Swara. Implementations:
- *   • Select the best [AiProvider] based on [AiRequest.taskType], cost, and latency.
- *   • Attempt fallback providers on [AiResponse.ProviderError].
- *   • Record telemetry via [AiTelemetry].
- *
- * Usage:
- * ```kotlin
- * aiRouter.chat(request).collect { response ->
- *     when (response) {
- *         is AiResponse.Token    -> appendToUi(response.text)
- *         is AiResponse.Complete -> saveToHistory(response)
- *         is AiResponse.FunctionCall -> toolDispatcher.execute(response)
- *         is AiResponse.FatalError   -> showError(response.message)
- *         else -> {}
- *     }
- * }
- * ```
+ * AiRouter.kt
  */
 interface AiRouter {
 

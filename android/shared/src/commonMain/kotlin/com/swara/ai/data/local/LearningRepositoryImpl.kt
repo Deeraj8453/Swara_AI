@@ -13,11 +13,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * backed implementation of [LearningRepository].
- *
- * Serialises complex nested data (questions, milestones) to JSON for
- * compact storage in a single Room column — avoiding over-normalisation
- * for data that is always read in full.
+ * LearningRepositoryImpl.kt
  */
 class LearningRepositoryImpl (
     private val db: SwaraDatabase

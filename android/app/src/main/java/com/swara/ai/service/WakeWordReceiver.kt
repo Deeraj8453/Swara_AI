@@ -20,23 +20,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- *  — Android 14/15 Compliant WakeWordReceiver.
- *
- * IMPORTANT: Android 14+ (API 34) blocks starting microphone-type foreground
- * services from the background (e.g., from BOOT_COMPLETED). Attempting to call
- * startForegroundService() for a microphone service from a BroadcastReceiver
- * silently fails on API 34+ with ForegroundServiceStartNotAllowedException.
- *
- * Compliant approach per Android documentation:
- *   • After BOOT_COMPLETED: Show a notification prompting the user to
- *     re-enable wake word from within the app (via user interaction).
- *   • The user taps the notification → opens MainActivity → service
- *     starts from foreground (compliant).
- *
- * On MY_PACKAGE_REPLACED (app update): same strategy.
- *
- * Alternative (not implemented here): Register Swara as a VoiceInteractionService,
- * which has a system-granted exemption from this restriction.
+ * WakeWordReceiver.kt
  */
 @AndroidEntryPoint
 class WakeWordReceiver : BroadcastReceiver() {

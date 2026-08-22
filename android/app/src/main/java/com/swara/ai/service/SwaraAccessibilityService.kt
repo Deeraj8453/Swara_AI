@@ -11,10 +11,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- *  — Screen Understanding.
- *
- * Extracts the current UI hierarchy when the screen changes.
- * Pushes the structured [ScreenContextNode] tree to [ScreenContextManager].
+ * SwaraAccessibilityService.kt
  */
 @AndroidEntryPoint
 class SwaraAccessibilityService : AccessibilityService() {
