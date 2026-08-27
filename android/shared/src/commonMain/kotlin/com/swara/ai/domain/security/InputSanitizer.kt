@@ -12,10 +12,10 @@ class InputSanitizer () {
 
         /** Unicode categories that should never appear in user chat input. */
         private val BLOCKED_CATEGORIES = setOf(
-            Character.CONTROL,          // \x00-\x1f, \x7f-\x9f
-            Character.FORMAT,           // Zero-width joiners, RTL marks, etc.
-            Character.PRIVATE_USE,
-            Character.SURROGATE
+            CharCategory.CONTROL,          // \x00-\x1f, \x7f-\x9f
+            CharCategory.FORMAT,           // Zero-width joiners, RTL marks, etc.
+            CharCategory.PRIVATE_USE,
+            CharCategory.SURROGATE
         )
     }
 
@@ -37,17 +37,17 @@ class InputSanitizer () {
 
         // 1. Normalize Unicode to NFC — prevents homoglyph attacks where
         //    visually identical characters have different code points.
-        text = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
+        text = text.normalizeNfc()
 
         // 2. Strip null bytes and other dangerous control characters.
         val filtered = StringBuilder(text.length)
         for (ch in text) {
-            val type = Character.getType(ch).toByte()
+            val type = ch.category
             if (BLOCKED_CATEGORIES.contains(type)) {
                 if (ch == '\t' || ch == '\n' || ch == '\r') {
                     // Safe whitespace, allow it
                 } else {
-                    removedCategories.add(type.toString())
+                    removedCategories.add(type.name)
                     continue
                 }
             }
@@ -80,3 +80,6 @@ class InputSanitizer () {
         )
     }
 }
+
+/** Expect actual for Unicode NFC normalization */
+expect fun String.normalizeNfc(): String

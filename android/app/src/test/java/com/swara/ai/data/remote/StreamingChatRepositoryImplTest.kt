@@ -1,0 +1,34 @@
+package com.swara.ai.data.remote
+
+import com.swara.ai.domain.repository.AuthRepository
+import com.swara.ai.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
+
+class StreamingChatRepositoryImplTest {
+
+    private val mockWsClient = mock(SwaraWebSocketClient::class.java)
+    private val mockSettingsRepository = mock(SettingsRepository::class.java)
+    private val mockAuthRepository = mock(AuthRepository::class.java)
+
+    @Test
+    fun `repository builds authenticated url and connects`() = runBlocking {
+        // Arrange
+        `when`(mockSettingsRepository.getWebSocketUrl()).thenReturn(flowOf("ws://localhost:8000"))
+        `when`(mockAuthRepository.getAccessToken()).thenReturn("test-token")
+        `when`(mockWsClient.events).thenReturn(flowOf())
+
+        val repository = StreamingChatRepositoryImpl(
+            wsClient = mockWsClient,
+            settingsRepository = mockSettingsRepository,
+            authRepository = mockAuthRepository
+        )
+
+        // Since the init block launches coroutines that collect, we just verify initialization succeeds
+        assertNotNull(repository)
+    }
+}

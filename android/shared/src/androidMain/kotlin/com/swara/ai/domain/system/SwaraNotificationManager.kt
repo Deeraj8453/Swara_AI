@@ -41,8 +41,9 @@ class SwaraNotificationManager (
     }
 
     /**
- * SwaraNotificationManager.kt
- */
+     * SwaraNotificationManager.kt
+     */
+    @android.annotation.SuppressLint("MissingPermission")
     fun showProactiveSuggestion(title: String, message: String, intentAction: String) {
         // Main tap intent (just opens the app for now)
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)

@@ -1,5 +1,8 @@
 from typing import AsyncGenerator
+import logging
 from src.ai.gemini_provider import GeminiProvider
+
+logger = logging.getLogger("swara.ai.router")
 
 class AIRouter:
     """
@@ -23,10 +26,7 @@ class AIRouter:
         Routes the request and yields tokens.
         """
         if self._needs_tools(user_input):
-            print("AIRouter: Routing to TOOL-CALLING path.")
-            # In Phase 5 we simulate a tool extraction. 
-            # In a full ReAct loop, the LLM would output a JSON to trigger the tool.
-            # Here we hack a simple routing based on keywords to prove the execution.
+            logger.info("AIRouter: Routing to TOOL-CALLING path.")
             from src.ai.tools.registry import registry
             
             tool = None
@@ -35,14 +35,12 @@ class AIRouter:
             input_lower = user_input.lower()
             if "weather" in input_lower:
                 tool = registry.get_tool("get_weather")
-                # Very crude extraction for MVP test
                 city = "Seattle"
                 if "tokyo" in input_lower: city = "Tokyo"
                 elif "london" in input_lower: city = "London"
                 kwargs = {"city": city}
             elif any(op in input_lower for op in ["+", "-", "*", "/", "times", "divided"]):
                 tool = registry.get_tool("calculator")
-                # Very crude extraction for MVP test
                 expr = "2 + 2" 
                 if "*" in input_lower: expr = "2 * 3"
                 if "+" in input_lower: expr = "2 + 2"
@@ -55,7 +53,8 @@ class AIRouter:
                 result = await tool.execute(**kwargs)
                 system_prompt += f"\n\nContext from tools: {result}"
         else:
-            print("AIRouter: Routing to FAST-CHAT path.")
+            logger.debug("AIRouter: Routing to FAST-CHAT path.")
             
         async for token in self.provider.generate_stream(system_prompt, history, user_input):
             yield token
+

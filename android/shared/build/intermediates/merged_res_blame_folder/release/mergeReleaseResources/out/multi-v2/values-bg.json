@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.swara.ai.shared-release-68:/values-bg/values-bg.xml",
+            "outputFile": "com.swara.ai.shared-release-69:/values-bg/values-bg.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\7a56775d296d832d9cb0ab35f09620c5\\transformed\\jetified-material3-release\\res\\values-bg\\values-bg.xml",
@@ -142,7 +142,7 @@
             ]
         },
         {
-            "outputFile": "com.swara.ai.shared-mergeReleaseResources-66:/values-bg/values-bg.xml",
+            "outputFile": "com.swara.ai.shared-mergeReleaseResources-67:/values-bg/values-bg.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\7a56775d296d832d9cb0ab35f09620c5\\transformed\\jetified-material3-release\\res\\values-bg\\values-bg.xml",

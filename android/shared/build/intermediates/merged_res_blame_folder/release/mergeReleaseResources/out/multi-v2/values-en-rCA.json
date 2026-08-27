@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.swara.ai.shared-mergeReleaseResources-66:/values-en-rCA/values-en-rCA.xml",
+            "outputFile": "com.swara.ai.shared-mergeReleaseResources-67:/values-en-rCA/values-en-rCA.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\1f69b16edb2c053ec5891d219e8a6df6\\transformed\\jetified-ui-release\\res\\values-en-rCA\\values-en-rCA.xml",
@@ -108,7 +108,7 @@
             ]
         },
         {
-            "outputFile": "com.swara.ai.shared-release-68:/values-en-rCA/values-en-rCA.xml",
+            "outputFile": "com.swara.ai.shared-release-69:/values-en-rCA/values-en-rCA.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\1f69b16edb2c053ec5891d219e8a6df6\\transformed\\jetified-ui-release\\res\\values-en-rCA\\values-en-rCA.xml",

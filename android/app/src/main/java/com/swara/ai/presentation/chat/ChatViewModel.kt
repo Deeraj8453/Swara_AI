@@ -6,6 +6,7 @@ import com.swara.ai.domain.agent.AgentOrchestrator
 import com.swara.ai.domain.agent.PersonaEngine
 import com.swara.ai.domain.repository.MemoryRepository
 import com.swara.ai.domain.repository.SettingsRepository
+import com.swara.ai.domain.repository.StreamingChatRepository
 import com.swara.ai.domain.voice.VoiceEngine
 
 /**
@@ -20,7 +21,8 @@ class ChatViewModel(
     personaEngine: PersonaEngine,
     agentOrchestrator: AgentOrchestrator,
     memoryRepository: MemoryRepository,
-    voiceEngine: VoiceEngine
+    voiceEngine: VoiceEngine,
+    streamingChatRepository: StreamingChatRepository
 ) : ViewModel() {
 
     val presenter = ChatPresenter(
@@ -29,6 +31,7 @@ class ChatViewModel(
         agentOrchestrator = agentOrchestrator,
         memoryRepository = memoryRepository,
         voiceEngine = voiceEngine,
+        streamingChatRepository = streamingChatRepository,
         scope = viewModelScope
     )
 

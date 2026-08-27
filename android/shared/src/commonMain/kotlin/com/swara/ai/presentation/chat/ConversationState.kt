@@ -40,3 +40,26 @@ enum class ConversationState {
     /** WebSocket disconnected; actively trying to reconnect. */
     RECONNECTING
 }
+
+/**
+ * ConnectionState.kt
+ *
+ * WebSocket / backend connection lifecycle states.
+ * Exposed from ChatPresenter so the UI can display connectivity indicators.
+ */
+enum class ConnectionState {
+    /** No connection attempt has been made, or explicitly disconnected. */
+    DISCONNECTED,
+
+    /** Currently establishing a connection. */
+    CONNECTING,
+
+    /** Connected and ready to send/receive. */
+    CONNECTED,
+
+    /** Was connected; lost connection; actively retrying. */
+    RECONNECTING,
+
+    /** Maximum retries exhausted or unrecoverable error. */
+    FAILED
+}

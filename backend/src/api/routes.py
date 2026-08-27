@@ -4,6 +4,7 @@ from src.api.endpoints import (
     users,
     health,
     chat,
+    conversations,
     productivity,
     meeting,
     vision,
@@ -16,6 +17,7 @@ api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(health.router, prefix="/health", tags=["health"])
 api_router.include_router(chat.router, prefix="/chat", tags=["chat"])
+api_router.include_router(conversations.router, prefix="/conversations", tags=["conversations"])
 api_router.include_router(productivity.router, prefix="/productivity", tags=["productivity"])
 api_router.include_router(meeting.router, prefix="/meeting", tags=["meeting"])
 api_router.include_router(vision.router, prefix="/vision", tags=["vision"])

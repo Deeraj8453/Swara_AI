@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.swara.ai.shared-mergeReleaseResources-66:/values-as/values-as.xml",
+            "outputFile": "com.swara.ai.shared-mergeReleaseResources-67:/values-as/values-as.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\3f99dc0645136bc907f6a2178c30a02a\\transformed\\biometric-1.2.0-alpha05\\res\\values-as\\values-as.xml",
@@ -142,7 +142,7 @@
             ]
         },
         {
-            "outputFile": "com.swara.ai.shared-release-68:/values-as/values-as.xml",
+            "outputFile": "com.swara.ai.shared-release-69:/values-as/values-as.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\3f99dc0645136bc907f6a2178c30a02a\\transformed\\biometric-1.2.0-alpha05\\res\\values-as\\values-as.xml",

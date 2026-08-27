@@ -10,11 +10,14 @@ import org.junit.Test
 class LoginUseCaseTest {
 
     private val fakeAuthRepository = object : AuthRepository {
-        override suspend fun login(email: String, password: String): Result<String> {
-            return Result.success("token")
-        }
-        override fun getAuthToken(): Flow<String?> = flowOf(null)
+        override suspend fun login(email: String, password: String): Result<Unit> =
+            Result.success(Unit)
+        override suspend fun register(email: String, password: String, fullName: String): Result<Unit> =
+            Result.success(Unit)
+        override suspend fun refreshToken(): Result<Unit> = Result.success(Unit)
         override suspend fun logout() {}
+        override val isAuthenticated: Flow<Boolean> = flowOf(true)
+        override suspend fun getAccessToken(): String? = "fake-token"
     }
 
     private val loginUseCase = LoginUseCase(fakeAuthRepository)

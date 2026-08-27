@@ -7,5 +7,4 @@ import java.util.UUID
  */
 actual fun generateSessionId(): String = UUID.randomUUID().toString()
 actual fun generateMessageId(): String = UUID.randomUUID().toString()
-actual fun currentTimeMillis(): Long = System.currentTimeMillis()
 

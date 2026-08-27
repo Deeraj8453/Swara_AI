@@ -140,7 +140,7 @@ class AgentOrchestrator (
                 }
                 
                 if (secureTask.state == AgentState.DONE) {
-                    secureTask.completedAt = System.currentTimeMillis()
+                    secureTask.completedAt = com.swara.ai.domain.utils.currentTimeMillis()
                     _events.emit(AgentEvent.TaskCompleted(secureTask))
                 }
 

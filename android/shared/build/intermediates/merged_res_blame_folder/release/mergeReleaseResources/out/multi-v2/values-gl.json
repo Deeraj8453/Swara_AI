@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.swara.ai.shared-release-68:/values-gl/values-gl.xml",
+            "outputFile": "com.swara.ai.shared-mergeReleaseResources-67:/values-gl/values-gl.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\2c0a443716f0afa9d28734f99361a23e\\transformed\\core-1.12.0\\res\\values-gl\\values-gl.xml",
@@ -142,7 +142,7 @@
             ]
         },
         {
-            "outputFile": "com.swara.ai.shared-mergeReleaseResources-66:/values-gl/values-gl.xml",
+            "outputFile": "com.swara.ai.shared-release-69:/values-gl/values-gl.xml",
             "map": [
                 {
                     "source": "C:\\Users\\Deeraj H N\\.gradle\\caches\\9.0-milestone-1\\transforms\\2c0a443716f0afa9d28734f99361a23e\\transformed\\core-1.12.0\\res\\values-gl\\values-gl.xml",

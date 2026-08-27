@@ -9,38 +9,64 @@ import com.swara.ai.domain.repository.*
 import com.swara.ai.domain.voice.AndroidVoiceEngine
 import com.swara.ai.domain.voice.VoiceEngine
 import com.swara.ai.data.local.*
+import com.swara.ai.data.remote.AuthRepositoryImpl
+import com.swara.ai.data.remote.ConversationRepositoryImpl
+import com.swara.ai.data.remote.StreamingChatRepositoryImpl
+import com.swara.ai.data.remote.SwaraWebSocketClient
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
 import com.swara.ai.presentation.chat.ChatViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 /**
  * KoinModules.kt
+ *
+ * Dependency injection for the Swara Android application.
+ *
+ * Architecture:
+ *   ChatPresenter → StreamingChatRepository → SwaraWebSocketClient
+ *                                                 ↓
+ *                                   Swara Backend (FastAPI, JWT auth)
+ *                                                 ↓
+ *                                        GeminiProvider (server-side)
+ *
+ * API keys for AI providers live ONLY on the backend server.
+ * The Android client authenticates via JWT and routes through the backend.
  */
 val appModule = module {
-    // ── ViewModels ──
+
+    // ── Backend base URL ──────────────────────────────────────────────────────
+    // Read from SettingsRepository at runtime. Default targets emulator localhost.
+    // For production: update via settings screen or build config.
+    single<String>(named("backend_base_url")) {
+        "http://10.0.2.2:8000"
+    }
+
+    // ── ViewModels ────────────────────────────────────────────────────────────
     viewModel {
         ChatViewModel(
             settingsRepository = get(),
             personaEngine = get(),
             agentOrchestrator = get(),
             memoryRepository = get(),
-            voiceEngine = get()
+            voiceEngine = get(),
+            streamingChatRepository = get()
         )
     }
 
-    // ── Voice Engine (Android implementation) ──
+    // ── Voice Engine ──────────────────────────────────────────────────────────
     single<VoiceEngine> { AndroidVoiceEngine(androidContext(), get()) }
 
-    // ── Security & Core ──
+    // ── Security & Core ───────────────────────────────────────────────────────
     single { InputSanitizer() }
     single<PromptInjectionDetector> { PromptInjectionDetectorImpl() }
     single<AuditLogger> { AuditLoggerImpl(get()) }
     single { ToolRiskEngine(get()) }
 
-    // ── Tools ──
+    // ── Tools ─────────────────────────────────────────────────────────────────
     single { AppLauncherTool(get()) }
     single { ClipboardTool(get()) }
     single { GmailTool(get()) }
@@ -50,14 +76,89 @@ val appModule = module {
     single { ToolRegistry(get(), get(), get(), get(), get(), get()) }
     single<ToolDispatcher> { ToolDispatcherImpl(get(), get(), get()) }
 
-    // ── Agents ──
+    // ── Agents ────────────────────────────────────────────────────────────────
     single { PlannerAgent(get(), get(), get(), get()) }
     single { ToolAgent(get(), get(), get(), get()) }
     single { AgentOrchestrator(get(), get(), get(), get(), get()) }
     single { PersonaEngine() }
 
-    // ── Repositories ──
+    // ── Repositories (non-network) ────────────────────────────────────────────
     single<SettingsRepository> { SettingsRepositoryImpl(get()) }
     single { BillingRepository(androidContext()) }
     single { SystemIntentsRepository(androidContext()) }
+
+    // ── Database & DAOs ───────────────────────────────────────────────────────
+    single<SwaraDatabase> {
+        androidx.room.Room.databaseBuilder(
+            androidContext(),
+            SwaraDatabase::class.java,
+            "swara.db"
+        ).fallbackToDestructiveMigration().build()
+    }
+    single { get<SwaraDatabase>().memoryDao() }
+    single { get<SwaraDatabase>().conversationDao() }
+    single { get<SwaraDatabase>().aiUsageDao() }
+
+    // ── Secure Token Storage ──────────────────────────────────────────────────
+    single { TokenStore(androidContext()) }
+
+    // ── Network (OkHttp) ─────────────────────────────────────────────────────
+    // The OkHttpClient is configured with certificate pinning and timeouts.
+    // It is shared across AuthRepositoryImpl and ConversationRepositoryImpl.
+    single { com.swara.ai.domain.security.SwaraCertificatePinner().buildClient() }
+
+    // ── Auth ──────────────────────────────────────────────────────────────────
+    single<AuthRepository> {
+        AuthRepositoryImpl(
+            httpClient = get(),
+            tokenStore = get(),
+            baseUrl = get(named("backend_base_url"))
+        )
+    }
+
+    // ── Streaming Chat (WebSocket → Backend) ──────────────────────────────────
+    single { SwaraWebSocketClient(okHttpClient = get()) }
+    single<StreamingChatRepository> {
+        StreamingChatRepositoryImpl(
+            wsClient = get(),
+            settingsRepository = get(),
+            authRepository = get()
+        )
+    }
+
+    // ── Conversation REST ─────────────────────────────────────────────────────
+    single<ConversationRepository> {
+        ConversationRepositoryImpl(
+            httpClient = get(),
+            authRepository = get(),
+            baseUrl = get(named("backend_base_url"))
+        )
+    }
+
+    // ── AI Clients (direct provider — retained for future use / fallback) ─────
+    // NOTE: API keys are intentionally left blank here.
+    // Primary chat routes through the Swara backend (above).
+    // These clients are kept for future direct-mode or offline use.
+    single { com.swara.ai.domain.ai.AiTelemetry(get()) }
+    single { com.swara.ai.data.remote.ai.GeminiClient(get(), "") }
+    single { com.swara.ai.data.remote.ai.OpenAiClient(get(), "") }
+    single { com.swara.ai.data.remote.ai.ClaudeClient(get(), "") }
+    single { com.swara.ai.data.remote.ai.OllamaClient(get(), "http://10.0.2.2:11434") }
+
+    single<com.swara.ai.domain.ai.AiRouter> {
+        com.swara.ai.data.remote.ai.AiRouterImpl(
+            geminiClient = get(),
+            openAiClient = get(),
+            claudeClient = get(),
+            ollamaClient = get(),
+            telemetry = get()
+        )
+    }
+
+    // ── Memory ────────────────────────────────────────────────────────────────
+    single<MemoryRepository> { MemoryRepositoryImpl(get(), get(), get()) }
+    single<ChatMemoryRepository> { get<MemoryRepository>() }
+
+    // ── Voice & Audio ─────────────────────────────────────────────────────────
+    single { com.swara.ai.domain.voice.WakeWordDetector(androidContext()) }
 }
