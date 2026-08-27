@@ -11,8 +11,10 @@ import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
+import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Mic
 
 val supportedLanguages = listOf(
     "en-US" to "English (US)",
@@ -38,13 +40,15 @@ fun SettingsScreen(
     billingRepository: BillingRepository,
     systemIntentsRepository: SystemIntentsRepository,
     onNavigateBack: () -> Unit,
-    viewModel: SettingsViewModel = koinViewModel()
+    viewModel: SettingsViewModel = koinViewModel(),
+    voiceIdentityViewModel: VoiceIdentityViewModel = koinViewModel()
 ) {
     val isProUser = billingRepository.isProUser.collectAsState(initial = false)
     val preferredLang by viewModel.preferredLanguage.collectAsState()
     val autoDetect by viewModel.autoDetectLanguage.collectAsState()
     val speechRate by viewModel.speechRate.collectAsState()
     val voicePitch by viewModel.voicePitch.collectAsState()
+    val voiceIdentityStatus by voiceIdentityViewModel.voiceIdentityStatus.collectAsState()
     
     var langDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -66,6 +70,39 @@ fun SettingsScreen(
             Text("Settings", style = MaterialTheme.typography.headlineMedium)
         }
         
+        Spacer(modifier = Modifier.height(24.dp))
+        
+        // Voice Identity Section
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Mic,
+                        contentDescription = "Voice Identity",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Voice Identity", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    VoiceIdentityStatusChip(status = voiceIdentityStatus)
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                OutlinedButton(
+                    onClick = { 
+                        // Navigate to Voice Identity Settings
+                        // navController.navigate("voice_identity_settings")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Manage Voice Identity")
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
         
         // Voice & Language Section
@@ -207,5 +244,29 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun VoiceIdentityStatusChip(status: com.swara.ai.domain.voice.VoiceIdentityStatus) {
+    val (text, color) = when (status) {
+        is com.swara.ai.domain.voice.VoiceIdentityStatus.Enrolled -> Pair("Enrolled ✓", MaterialTheme.colorScheme.tertiary)
+        is com.swara.ai.domain.voice.VoiceIdentityStatus.NotEnrolled -> Pair("Not Enrolled", MaterialTheme.colorScheme.onSurfaceVariant)
+        is com.swara.ai.domain.voice.VoiceIdentityStatus.Disabled -> Pair("Disabled", MaterialTheme.colorScheme.error)
+        is com.swara.ai.domain.voice.VoiceIdentityStatus.Error -> Pair("Error", MaterialTheme.colorScheme.error)
+        else -> Pair("Enrolling...", MaterialTheme.colorScheme.primary)
+    }
+    
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .background(color.copy(alpha = 0.15f), androidx.compose.ui.graphics.CornerRadius(16.dp))
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+        )
     }
 }

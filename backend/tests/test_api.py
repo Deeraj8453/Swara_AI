@@ -94,7 +94,11 @@ async def test_logout():
         access_token, refresh_token = create_tokens("test@example.com")
         
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-            response = await ac.post(f"/api/v1/auth/logout?token={access_token}&refresh_token={refresh_token}")
+            response = await ac.post(
+                f"/api/v1/auth/logout",
+                headers={"Authorization": f"Bearer {access_token}"},
+                json={"refresh_token": refresh_token}
+            )
             
         assert response.status_code == 200
         assert mock_add.call_count == 2

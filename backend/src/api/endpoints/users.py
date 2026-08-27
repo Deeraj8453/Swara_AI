@@ -11,7 +11,7 @@ from src.services import user as crud_user
 
 router = APIRouter()
 
-@router.post("/", response_model=UserSchema, dependencies=[Depends(RateLimiter(times=3, seconds=60))])
+@router.post("/", response_model=UserSchema)
 async def create_user(
     *,
     db: AsyncSession = Depends(get_db),

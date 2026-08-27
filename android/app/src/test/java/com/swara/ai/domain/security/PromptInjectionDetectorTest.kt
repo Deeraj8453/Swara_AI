@@ -15,7 +15,7 @@ class PromptInjectionDetectorTest {
 
     @Before
     fun setup() {
-        detector = PromptInjectionDetector()
+        detector = PromptInjectionDetectorImpl()
     }
 
     // ── True Positives — Should be BLOCKED ────────────────────────────────────

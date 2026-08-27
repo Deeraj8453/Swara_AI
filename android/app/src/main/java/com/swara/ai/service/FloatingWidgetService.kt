@@ -116,12 +116,12 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
         // Observe voice engine
         LaunchedEffect(Unit) {
             launch {
-                voiceEngine.isListening.collect { listening ->
+                voiceEngine.sttEngine.isListening.collect { listening ->
                     isListening = listening
                 }
             }
             launch {
-                voiceEngine.finalText.collect { text ->
+                voiceEngine.sttEngine.finalText.collect { text ->
                     if (text.isNotBlank() && isListening) {
                         isListening = false
                         aiResponse = "Thinking..."
@@ -209,7 +209,7 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
                         onClick = { 
                             isExpanded = false
                             voiceEngine.stopListening()
-                            voiceEngine.speak("") // interrupt
+                            voiceEngine.stopSpeaking() // interrupt
                             currentTaskId?.let { serviceScope.launch { agentOrchestrator.cancel(it) } }
                         },
                         modifier = Modifier.size(24.dp)

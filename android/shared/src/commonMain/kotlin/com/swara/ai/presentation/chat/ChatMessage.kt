@@ -10,5 +10,6 @@ data class ChatMessage(
     val role: String,           // "user" | "assistant"
     val content: String,
     val isStreaming: Boolean = false,
+    val isError: Boolean = false,
     val agentSteps: List<String> = emptyList()
 )

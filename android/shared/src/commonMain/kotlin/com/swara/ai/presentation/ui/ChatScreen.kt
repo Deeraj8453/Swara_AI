@@ -66,7 +66,10 @@ import androidx.compose.ui.unit.dp
 import com.swara.ai.presentation.chat.ChatMessage
 import com.swara.ai.presentation.chat.ChatPresenter
 import com.swara.ai.presentation.chat.ConversationState
+import com.swara.ai.presentation.chat.ConnectionState
+import com.swara.ai.presentation.permissions.rememberPermissionController
 import com.swara.ai.presentation.platform.rememberPlatformHaptics
+import androidx.compose.material3.TextButton
 
 /**
  * ChatScreen.kt
@@ -83,6 +86,7 @@ fun ChatScreen(
     val messages by presenter.messages.collectAsState()
     val inputText by presenter.inputText.collectAsState()
     val conversationState by presenter.conversationState.collectAsState()
+    val connectionState by presenter.connectionState.collectAsState()
     val partialTranscript by presenter.partialTranscript.collectAsState()
     val activePersonaId by presenter.activePersonaId.collectAsState()
     val availablePersonas = presenter.availablePersonas
@@ -96,6 +100,8 @@ fun ChatScreen(
             listState.animateScrollToItem(messages.size - 1)
         }
     }
+
+    val permissionController = rememberPermissionController()
 
     Scaffold(
         topBar = {
@@ -130,8 +136,20 @@ fun ChatScreen(
                     presenter.sendTextMessage()
                 },
                 onMicToggle = {
-                    haptics.heavyTap()
-                    presenter.toggleListening()
+                    if (permissionController.hasMicrophonePermission()) {
+                        haptics.heavyTap()
+                        presenter.toggleListening()
+                    } else {
+                        permissionController.requestMicrophonePermission(
+                            onGranted = {
+                                haptics.heavyTap()
+                                presenter.toggleListening()
+                            },
+                            onDenied = {
+                                // TODO: Show a snackbar or alert if denied
+                            }
+                        )
+                    }
                 },
                 onInterrupt = {
                     haptics.heavyTap()
@@ -164,6 +182,7 @@ fun ChatScreen(
             }
 
             // ── Status Indicator ────────────────────────────────────────────
+            ConnectionStateIndicator(state = connectionState)
             ConversationStateIndicator(
                 state = conversationState,
                 partialTranscript = partialTranscript
@@ -182,7 +201,10 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(messages, key = { it.id }) { message ->
-                        ChatBubble(message = message)
+                        ChatBubble(
+                            message = message,
+                            onRetry = { presenter.retryLastMessage() }
+                        )
                     }
                 }
             }
@@ -308,7 +330,7 @@ fun ThinkingDotsAnimation() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-fun ChatBubble(message: ChatMessage) {
+fun ChatBubble(message: ChatMessage, onRetry: () -> Unit = {}) {
     val isUser = message.role == "user"
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -356,7 +378,55 @@ fun ChatBubble(message: ChatMessage) {
                     Spacer(Modifier.height(4.dp))
                     ThinkingDotsAnimation()
                 }
+
+                // Error and Retry
+                if (message.isError && !isUser) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = onRetry) {
+                        Text("Retry", color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Connection state indicator
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Composable
+fun ConnectionStateIndicator(state: ConnectionState) {
+    if (state == ConnectionState.CONNECTED) return
+
+    val label = when (state) {
+        ConnectionState.CONNECTING -> "Connecting..."
+        ConnectionState.RECONNECTING -> "Reconnecting..."
+        ConnectionState.FAILED -> "Connection Failed"
+        ConnectionState.DISCONNECTED -> "Disconnected"
+        else -> ""
+    }
+
+    val bgColor = if (state == ConnectionState.FAILED || state == ConnectionState.DISCONNECTED) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+
+    Surface(
+        color = bgColor,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

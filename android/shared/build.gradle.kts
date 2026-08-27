@@ -47,6 +47,8 @@ kotlin {
         androidMain.dependencies {
             // Android-specific coroutines dispatcher
             implementation(libs.coroutines.android)
+            // Compose activity integration for permissions, etc.
+            implementation(libs.androidx.activity.compose)
             // Compose preview tooling (Android only)
             implementation(compose.uiTooling)
             // TFLite

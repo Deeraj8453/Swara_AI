@@ -4,20 +4,15 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * VoiceEngine.kt
+ *
+ * Facade coordinating STT, TTS, and Audio Focus, using a strict state machine.
  */
 interface VoiceEngine {
-
-    /** Partial speech-to-text results as they come in. */
-    val partialText: StateFlow<String>
-
-    /** Final committed speech-to-text result. */
-    val finalText: StateFlow<String>
-
-    /** True while the STT engine is actively listening. */
-    val isListening: StateFlow<Boolean>
-
-    /** True while the TTS engine is speaking. */
-    val isSpeaking: StateFlow<Boolean>
+    val state: StateFlow<VoiceState>
+    
+    val sttEngine: SpeechToTextEngine
+    val ttsEngine: TextToSpeechEngine
+    val audioFocusManager: AudioFocusManager
 
     /** Begin capturing audio and transcribing. */
     fun startListening()
@@ -27,9 +22,15 @@ interface VoiceEngine {
 
     /**
      * Speak [text] using TTS.
-     * Passing an empty string stops current playback (barge-in support).
+     * Queues text if already speaking.
      */
     fun speak(text: String)
+
+    /** Stop any current or queued speech immediately. */
+    fun stopSpeaking()
+
+    /** Transition state explicitly (e.g. from UI or ChatPresenter) */
+    fun updateState(newState: VoiceState)
 
     /** Release all platform resources. */
     fun destroy()

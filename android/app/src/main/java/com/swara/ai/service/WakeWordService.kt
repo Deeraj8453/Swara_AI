@@ -18,6 +18,9 @@ import androidx.core.app.NotificationCompat
 import com.swara.ai.MainActivity
 import com.swara.ai.R
 import com.swara.ai.domain.voice.WakeWordDetector
+import com.swara.ai.domain.voice.VoiceEngine
+import com.swara.ai.domain.voice.VoiceState
+import com.swara.ai.domain.voice.AudioSessionCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,11 +58,14 @@ class WakeWordService : Service() {
     }
 
     private val wakeWordDetector: WakeWordDetector by inject()
+    private val voiceEngine: VoiceEngine by inject()
+    private val audioSessionCoordinator: AudioSessionCoordinator by inject()
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + Job())
     private var audioRecord: AudioRecord? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var isRecording = false
+    private var isPausedByVoiceEngine = false
 
     // -------------------------------------------------------------------------
     // Service lifecycle
@@ -69,6 +75,25 @@ class WakeWordService : Service() {
         super.onCreate()
         createNotificationChannel()
         acquireWakeLock()
+        
+        serviceScope.launch {
+            voiceEngine.state.collect { state ->
+                when (state) {
+                    VoiceState.IDLE, VoiceState.CANCELLED, VoiceState.ERROR -> {
+                        isPausedByVoiceEngine = false
+                        if (!isRecording) {
+                            startAudioRecording()
+                        }
+                    }
+                    else -> {
+                        isPausedByVoiceEngine = true
+                        if (isRecording) {
+                            stopAudioRecording()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -78,7 +103,7 @@ class WakeWordService : Service() {
         }
 
         startForeground(NOTIFICATION_ID, buildNotification())
-        if (!isRecording) {
+        if (!isRecording && !isPausedByVoiceEngine) {
             startAudioRecording()
         }
         // START_STICKY: if killed, re-start with null intent — we re-init AudioRecord
@@ -138,6 +163,13 @@ class WakeWordService : Service() {
             throw IllegalStateException("AudioRecord failed to initialise")
         }
 
+        if (!audioSessionCoordinator.requestMicrophone(this)) {
+            record.release()
+            Log.w(TAG, "AudioSessionCoordinator denied microphone access")
+            kotlinx.coroutines.delay(1000)
+            return
+        }
+
         audioRecord = record
         record.startRecording()
         Log.d(TAG, "AudioRecord started (bufferSize=$bufferSize)")
@@ -167,6 +199,7 @@ class WakeWordService : Service() {
         audioRecord?.stop()
         audioRecord?.release()
         audioRecord = null
+        audioSessionCoordinator.releaseMicrophone(this)
     }
 
     // -------------------------------------------------------------------------

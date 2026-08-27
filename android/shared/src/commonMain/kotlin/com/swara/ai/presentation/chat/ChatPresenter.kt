@@ -8,6 +8,9 @@ import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.domain.repository.StreamChunk
 import com.swara.ai.domain.repository.StreamingChatRepository
 import com.swara.ai.domain.voice.VoiceEngine
+import com.swara.ai.domain.voice.VoiceState
+import com.swara.ai.domain.voice.VerificationState
+import com.swara.ai.domain.voice.VoiceIdentityRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,6 +38,7 @@ class ChatPresenter(
     private val memoryRepository: ChatMemoryRepository,
     private val voiceEngine: VoiceEngine,
     private val streamingChatRepository: StreamingChatRepository,
+    private val voiceIdentityRepository: VoiceIdentityRepository,
     scope: CoroutineScope? = null
 ) {
     /** The coroutine scope. Android passes viewModelScope; iOS provides its own. */
@@ -63,6 +68,13 @@ class ChatPresenter(
         .stateIn(presenterScope, SharingStarted.WhileSubscribed(5000), "default")
 
     val availablePersonas: List<Persona> = personaEngine.personas
+
+    // Voice Identity state
+    val voiceIdentityStatus: StateFlow<com.swara.ai.domain.voice.VoiceIdentityStatus> = voiceIdentityRepository.voiceIdentityStatus
+    val verificationState: StateFlow<VerificationState> = voiceIdentityRepository.verificationState
+    val isVoiceVerified: StateFlow<Boolean> = combine(voiceIdentityStatus, verificationState) { status, state ->
+        status is com.swara.ai.domain.voice.VoiceIdentityStatus.Enrolled && state is VerificationState.Verified
+    }.stateIn(presenterScope, SharingStarted.WhileSubscribed(5000), false)
 
     // ── Private state ─────────────────────────────────────────────────────────
 
@@ -109,14 +121,19 @@ class ChatPresenter(
     }
 
     fun onWakeWordTriggered() {
-        if (_conversationState.value == ConversationState.IDLE) startListening()
+        when (_conversationState.value) {
+            ConversationState.IDLE, ConversationState.ERROR, ConversationState.INTERRUPTED -> startListening()
+            ConversationState.SPEAKING, ConversationState.STREAMING, ConversationState.THINKING, ConversationState.TRANSCRIBING -> interruptAndListen()
+            ConversationState.LISTENING -> Unit
+            else -> Unit
+        }
     }
 
     fun interrupt() {
         streamJob?.cancel()
         streamJob = null
         voiceEngine.stopListening()
-        voiceEngine.speak("")    // empty = stop TTS
+        voiceEngine.stopSpeaking()
         _conversationState.value = ConversationState.INTERRUPTED
         presenterScope.launch {
             delay(300)
@@ -162,41 +179,45 @@ class ChatPresenter(
     private fun interruptAndListen() {
         streamJob?.cancel()
         streamJob = null
-        voiceEngine.speak("")
+        voiceEngine.stopSpeaking()
         startListening()
     }
 
     private fun observeVoiceEngine() {
         presenterScope.launch {
-            voiceEngine.partialText.collect { partial ->
-                if (_conversationState.value == ConversationState.LISTENING) {
+            voiceEngine.sttEngine.partialText.collect { partial ->
+                if (voiceEngine.state.value == VoiceState.LISTENING) {
                     _partialTranscript.value = partial
                 }
             }
         }
         presenterScope.launch {
-            voiceEngine.finalText.collect { text ->
-                if (text.isNotBlank() && _conversationState.value == ConversationState.LISTENING) {
+            voiceEngine.sttEngine.finalText.collect { text ->
+                if (text.isNotBlank() && voiceEngine.state.value == VoiceState.PROCESSING) {
                     _partialTranscript.value = ""
                     dispatchMessage(text)
                 }
             }
         }
         presenterScope.launch {
-            voiceEngine.isSpeaking.collect { speaking ->
-                if (speaking) {
-                    _conversationState.value = ConversationState.SPEAKING
-                } else if (_conversationState.value == ConversationState.SPEAKING) {
-                    _conversationState.value = ConversationState.COMPLETED
-                    delay(500)
-                    _conversationState.value = ConversationState.IDLE
+            voiceEngine.state.collect { state ->
+                // Map VoiceState to ConversationState for the UI
+                _conversationState.value = when (state) {
+                    VoiceState.IDLE -> ConversationState.IDLE
+                    VoiceState.REQUESTING_PERMISSION -> ConversationState.IDLE
+                    VoiceState.LISTENING -> ConversationState.LISTENING
+                    VoiceState.PROCESSING -> ConversationState.TRANSCRIBING
+                    VoiceState.SENDING -> ConversationState.THINKING
+                    VoiceState.AI_STREAMING -> ConversationState.STREAMING
+                    VoiceState.SPEAKING -> ConversationState.SPEAKING
+                    VoiceState.STOPPING -> ConversationState.INTERRUPTED
+                    VoiceState.ERROR -> ConversationState.ERROR
+                    VoiceState.CANCELLED -> ConversationState.IDLE
                 }
-            }
-        }
-        presenterScope.launch {
-            voiceEngine.isListening.collect { listening ->
-                if (!listening && _conversationState.value == ConversationState.LISTENING) {
-                    _conversationState.value = ConversationState.IDLE
+                
+                if (state == VoiceState.STOPPING) {
+                    delay(300)
+                    voiceEngine.updateState(VoiceState.IDLE)
                 }
             }
         }
@@ -236,9 +257,11 @@ class ChatPresenter(
             isStreaming = true
         )
         _messages.value = _messages.value + assistantMsg
-        _conversationState.value = ConversationState.THINKING
+        voiceEngine.updateState(VoiceState.SENDING)
 
         val fullText = StringBuilder()
+        var currentSentence = StringBuilder()
+        
         streamJob?.cancel()
         streamJob = presenterScope.launch {
             streamingChatRepository.streamMessage(
@@ -248,40 +271,49 @@ class ChatPresenter(
             ).collect { chunk ->
                 when (chunk) {
                     is StreamChunk.Token -> {
-                        _conversationState.value = ConversationState.STREAMING
+                        voiceEngine.updateState(VoiceState.AI_STREAMING)
                         fullText.append(chunk.text)
+                        currentSentence.append(chunk.text)
+                        
                         updateLastAssistantMessage(fullText.toString(), isStreaming = true)
-                        // Sentence-level TTS streaming
-                        if (chunk.text.contains(Regex("[.!?]")) && fullText.length > 20) {
-                            voiceEngine.speak(chunk.text)
+                        
+                        // Buffer by sentence for TTS
+                        if (chunk.text.contains(Regex("[.!?\n]")) && currentSentence.length > 5) {
+                            voiceEngine.speak(currentSentence.toString().trim())
+                            currentSentence.clear()
                         }
                     }
                     is StreamChunk.Done -> {
                         val final = fullText.toString()
                         updateLastAssistantMessage(final, isStreaming = false)
                         persistMessage("assistant", final)
-                        _conversationState.value = ConversationState.COMPLETED
-                        delay(500)
-                        _conversationState.value = ConversationState.IDLE
+                        
+                        // Speak any remaining text
+                        if (currentSentence.isNotBlank()) {
+                            voiceEngine.speak(currentSentence.toString().trim())
+                        }
+                        
+                        // State transition handled by VoiceEngine (SPEAKING -> IDLE)
                     }
                     is StreamChunk.Error -> {
                         updateLastAssistantMessage(
                             if (fullText.isNotEmpty()) fullText.toString()
                             else "I'm having trouble connecting. Please try again.",
-                            isStreaming = false
+                            isStreaming = false,
+                            isError = true
                         )
-                        _conversationState.value = ConversationState.ERROR
+                        voiceEngine.updateState(VoiceState.ERROR)
                     }
                 }
             }
         }
     }
 
-    private fun updateLastAssistantMessage(content: String, isStreaming: Boolean) {
+    private fun updateLastAssistantMessage(content: String, isStreaming: Boolean, isError: Boolean = false) {
         val list = _messages.value.toMutableList()
         val idx = list.indexOfLast { it.role == "assistant" }
         if (idx >= 0) {
-            list[idx] = list[idx].copy(content = content, isStreaming = isStreaming)
+            list[idx] = list[idx].copy(content = content, isStreaming = isStreaming, isError = isError)
             _messages.value = list
         }
     }

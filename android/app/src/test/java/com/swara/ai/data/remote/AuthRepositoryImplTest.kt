@@ -14,10 +14,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.mockito.ArgumentMatchers.any
+import org.mockito.kotlin.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class)
 class AuthRepositoryImplTest {
 
     private val mockHttpClient = mock(OkHttpClient::class.java)
@@ -41,7 +46,7 @@ class AuthRepositoryImplTest {
             .build()
             
         `when`(mockCall.execute()).thenReturn(mockResponse)
-        `when`(mockHttpClient.newCall(any(Request::class.java))).thenReturn(mockCall)
+        `when`(mockHttpClient.newCall(any())).thenReturn(mockCall)
     }
 
     @Test

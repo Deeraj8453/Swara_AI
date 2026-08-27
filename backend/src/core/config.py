@@ -29,6 +29,27 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-1.5-flash"
 
+    # Voice Identity — Configurable thresholds (no hardcoded values)
+    VOICE_VERIFICATION_THRESHOLD_HIGH: float = 0.75
+    VOICE_VERIFICATION_THRESHOLD_LOW: float = 0.50
+    VOICE_ENROLLMENT_MIN_SAMPLES: int = 3
+    VOICE_ENROLLMENT_MAX_SAMPLES: int = 5
+    VOICE_ENROLLMENT_MIN_DURATION_MS: int = 2000
+    VOICE_ENROLLMENT_MAX_DURATION_MS: int = 10000
+    VOICE_ENROLLMENT_MIN_QUALITY_SCORE: float = 0.6
+    VOICE_AUDIO_MIN_RMS: float = 100.0
+    VOICE_AUDIO_MAX_RMS: float = 30000.0
+    VOICE_AUDIO_SAMPLE_RATE: int = 16000
+    VOICE_AUDIO_CHANNELS: int = 1
+    VOICE_VERIFICATION_TIMEOUT_MS: int = 5000
+    VOICE_VERIFICATION_MAX_RETRIES: int = 2
+    VOICE_ENROLLMENT_SESSION_TTL_MINUTES: int = 10
+    VOICE_DEFAULT_PROVIDER: str = "android_default"
+    VOICE_SUPPORTED_PROVIDERS: str = "android_default,ecapa_tdnn"
+    VOICE_EMBEDDING_ENCRYPTION_ENABLED: bool = True
+    VOICE_STEP_UP_REQUIRED_FOR_SENSITIVE: bool = True
+    VOICE_LIVENESS_DETECTION_ENABLED: bool = False
+
     @field_validator("SECRET_KEY")
     @classmethod
     def secret_key_must_be_strong(cls, v: str) -> str:

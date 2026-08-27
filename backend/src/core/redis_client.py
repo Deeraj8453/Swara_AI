@@ -19,12 +19,18 @@ class RedisClient:
             return False
 
     async def add_to_blocklist(self, jti: str, exp: int):
-        # We store the JWT token ID (jti) as a key with a simple value
-        # We also set the Redis key to expire when the JWT itself expires
-        await self.client.set(f"bl_{jti}", "true", exat=exp)
+        if not self.client: return
+        try:
+            await self.client.set(f"bl_{jti}", "true", exat=exp)
+        except Exception:
+            pass
 
     async def is_blocklisted(self, jti: str) -> bool:
-        value = await self.client.get(f"bl_{jti}")
-        return value == "true"
+        if not self.client: return False
+        try:
+            value = await self.client.get(f"bl_{jti}")
+            return value == "true"
+        except Exception:
+            return False
 
 redis_client = RedisClient()

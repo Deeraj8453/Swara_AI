@@ -13,14 +13,14 @@ plugins {
 layout.buildDirectory.set(file("C:/SwaraBuild/app"))
 
 // ── API key helpers (top-level scope) ─────────────
-fun localProp(key: String): String {
+fun localProp(key: String, defaultValue: String = ""): String {
     val env = System.getenv(key)
     if (!env.isNullOrBlank()) return env
     val f = rootProject.file("local.properties")
-    if (!f.exists()) return ""
+    if (!f.exists()) return defaultValue
     val p = Properties()
     f.inputStream().use { p.load(it) }
-    return p.getProperty(key, "")
+    return p.getProperty(key, defaultValue)
 }
 
 android {
@@ -37,12 +37,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
-        // ── API Keys (from local.properties or CI env vars) ───────────────────
-        buildConfigField("String", "GEMINI_API_KEY",    "\"${localProp("GEMINI_API_KEY")}\"")
-        buildConfigField("String", "OPENAI_API_KEY",    "\"${localProp("OPENAI_API_KEY")}\"")
-        buildConfigField("String", "ANTHROPIC_API_KEY", "\"${localProp("ANTHROPIC_API_KEY")}\"")
-        buildConfigField("String", "OLLAMA_BASE_URL",   "\"${localProp("OLLAMA_BASE_URL")}\"")
-        buildConfigField("String", "SWARA_WS_URL",      "\"${localProp("SWARA_WS_URL")}\"")
+        // ── Backend Configuration ───────────────────────────────────────────────
+        buildConfigField("String", "BACKEND_BASE_URL",  "\"${localProp("BACKEND_BASE_URL", "http://10.0.2.2:8000")}\"")
+        buildConfigField("String", "SWARA_WS_URL",      "\"${localProp("SWARA_WS_URL", "ws://10.0.2.2:8000/api/v1/chat/ws")}\"")
+        
+        // ── External Tools API Keys ───────────────────────────────────────────
         buildConfigField("String", "BRAVE_SEARCH_KEY",  "\"${localProp("BRAVE_SEARCH_KEY")}\"")
         buildConfigField("String", "WEATHER_API_KEY",   "\"${localProp("WEATHER_API_KEY")}\"")
     }

@@ -24,6 +24,6 @@ async def test_ai_router_initialization():
     # If API_KEY is missing in test env, this might fail, so we mock or handle it
     try:
         router = AIRouter()
-        assert router.model is not None
+        assert router.provider is not None
     except ValueError as e:
         assert "API_KEY" in str(e)

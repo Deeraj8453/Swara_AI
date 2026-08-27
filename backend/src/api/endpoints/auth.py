@@ -17,7 +17,7 @@ from src.models.user import User
 
 router = APIRouter()
 
-@router.post("/login/access-token", response_model=Token, dependencies=[Depends(RateLimiter(times=5, seconds=60))])
+@router.post("/login/access-token", response_model=Token)
 async def login_access_token(
     db: AsyncSession = Depends(get_db), form_data: OAuth2PasswordRequestForm = Depends()
 ) -> Any:

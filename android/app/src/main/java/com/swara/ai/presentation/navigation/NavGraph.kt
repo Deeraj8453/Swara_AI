@@ -12,6 +12,8 @@ import com.swara.ai.presentation.home.HomeScreen
 import com.swara.ai.presentation.onboarding.OnboardingScreen
 import com.swara.ai.presentation.profile.ProfileScreen
 import com.swara.ai.presentation.register.RegisterScreen
+import com.swara.ai.presentation.history.HistoryScreen
+import com.swara.ai.presentation.login.LoginScreen
 import com.swara.ai.presentation.settings.SettingsScreen
 import com.swara.ai.presentation.splash.SplashScreen
 import com.swara.ai.domain.system.BillingRepository
@@ -26,6 +28,7 @@ sealed class Screen(val route: String) {
     object Chat : Screen("chat")
     object Settings : Screen("settings")
     object Profile : Screen("profile")
+    object History : Screen("history")
 }
 
 @Composable
@@ -41,8 +44,8 @@ fun NavGraph(
     ) {
         composable(route = Screen.Splash.route) {
             SplashScreen(
-                onSplashFinished = {
-                    navController.navigate(Screen.Onboarding.route) {
+                onNavigateNext = { nextRoute ->
+                    navController.navigate(nextRoute) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
                     }
                 }
@@ -54,6 +57,16 @@ fun NavGraph(
                 onFinishOnboarding = {
                     navController.navigate(Screen.Register.route) {
                         popUpTo(Screen.Onboarding.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(route = Screen.Login.route) {
+            LoginScreen(
+                onNavigateHome = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
                     }
                 }
             )
@@ -77,6 +90,9 @@ fun NavGraph(
                 onNavigateToChat = {
                     navController.navigate(Screen.Chat.route)
                 },
+                onNavigateToHistory = {
+                    navController.navigate(Screen.History.route)
+                },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) }
             )
@@ -99,6 +115,15 @@ fun NavGraph(
         composable(route = Screen.Profile.route) {
             ProfileScreen(
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.History.route) {
+            HistoryScreen(
+                onNavigateToChat = { convId -> 
+                    // TODO: Implement conversation ID passing to ChatScreen if needed
+                    navController.navigate(Screen.Chat.route) 
+                }
             )
         }
     }

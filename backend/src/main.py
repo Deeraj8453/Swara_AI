@@ -27,9 +27,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    await redis_client.connect()
-    # Initialize Rate Limiter
-    await FastAPILimiter.init(redis_client.client)
+    try:
+        await redis_client.connect()
+        # Initialize Rate Limiter
+        await FastAPILimiter.init(redis_client.client)
+    except Exception as e:
+        import logging
+        logging.warning(f"Failed to connect to Redis. Rate limiting disabled. Error: {e}")
+        redis_client.client = None
     yield
     # Shutdown
     await redis_client.disconnect()

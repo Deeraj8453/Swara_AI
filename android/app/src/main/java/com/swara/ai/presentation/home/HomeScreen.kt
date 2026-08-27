@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 @Composable
 fun HomeScreen(
     onNavigateToChat: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToProfile: () -> Unit
 ) {
@@ -24,6 +25,9 @@ fun HomeScreen(
         Text("Home Screen", style = MaterialTheme.typography.headlineMedium)
         Button(onClick = onNavigateToChat) {
             Text("Voice / Chat")
+        }
+        Button(onClick = onNavigateToHistory) {
+            Text("Conversation History")
         }
         Button(onClick = onNavigateToProfile) {
             Text("Profile")

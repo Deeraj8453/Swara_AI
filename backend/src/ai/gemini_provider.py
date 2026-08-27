@@ -59,3 +59,18 @@ class GeminiProvider(LLMProvider):
         except Exception as e:
             logger.error(f"GeminiProvider stream error: {e}", exc_info=True)
             raise
+
+    async def generate(self, system_prompt: str, user_input: str) -> str:
+        """
+        Non-streaming generation, useful for background tasks like memory extraction.
+        """
+        model = genai.GenerativeModel(
+            model_name=self._model_name,
+            system_instruction=system_prompt if system_prompt else None
+        )
+        try:
+            response = await model.generate_content_async(user_input)
+            return response.text
+        except Exception as e:
+            logger.error(f"GeminiProvider generation error: {e}", exc_info=True)
+            return ""

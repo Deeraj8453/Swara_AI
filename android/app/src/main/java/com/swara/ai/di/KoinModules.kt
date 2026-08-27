@@ -6,16 +6,17 @@ import com.swara.ai.domain.tools.*
 import com.swara.ai.domain.security.*
 import com.swara.ai.domain.audit.*
 import com.swara.ai.domain.repository.*
-import com.swara.ai.domain.voice.AndroidVoiceEngine
-import com.swara.ai.domain.voice.VoiceEngine
+import com.swara.ai.domain.voice.*
 import com.swara.ai.data.local.*
-import com.swara.ai.data.remote.AuthRepositoryImpl
-import com.swara.ai.data.remote.ConversationRepositoryImpl
-import com.swara.ai.data.remote.StreamingChatRepositoryImpl
-import com.swara.ai.data.remote.SwaraWebSocketClient
+import com.swara.ai.data.remote.*
+import com.swara.ai.data.local.LocalChatMemoryRepositoryImpl
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
+import com.swara.ai.presentation.splash.SplashViewModel
+import com.swara.ai.presentation.login.AuthViewModel
 import com.swara.ai.presentation.chat.ChatViewModel
+import com.swara.ai.presentation.memory.MemoryViewModel
+import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -42,7 +43,7 @@ val appModule = module {
     // Read from SettingsRepository at runtime. Default targets emulator localhost.
     // For production: update via settings screen or build config.
     single<String>(named("backend_base_url")) {
-        "http://10.0.2.2:8000"
+        com.swara.ai.BuildConfig.BACKEND_BASE_URL
     }
 
     // ── ViewModels ────────────────────────────────────────────────────────────
@@ -53,12 +54,40 @@ val appModule = module {
             agentOrchestrator = get(),
             memoryRepository = get(),
             voiceEngine = get(),
-            streamingChatRepository = get()
+            streamingChatRepository = get(),
+            voiceIdentityRepository = get()
         )
     }
+    viewModel { AuthViewModel(authRepository = get()) }
+    viewModel { SplashViewModel(authRepository = get()) }
+    viewModel { com.swara.ai.presentation.history.HistoryViewModel(conversationRepository = get()) }
+    viewModel { MemoryViewModel(memoryRepository = get()) }
+    viewModel { VoiceIdentityViewModel(voiceIdentityRepository = get()) }
 
     // ── Voice Engine ──────────────────────────────────────────────────────────
-    single<VoiceEngine> { AndroidVoiceEngine(androidContext(), get()) }
+    single<AudioSessionCoordinator> { AndroidAudioSessionCoordinator() }
+    single<VoiceEngine> { AndroidVoiceEngine(androidContext(), get(), get()) }
+
+    // ── Voice Identity ────────────────────────────────────────────────────────
+    single<VoiceEmbeddingProvider> { VoiceEmbeddingProvider(androidContext()) }
+    single<AndroidSpeakerVerificationEngine> {
+        AndroidSpeakerVerificationEngine(androidContext(), get())
+    }
+    single<AndroidVoiceEnrollmentEngine> {
+        AndroidVoiceEnrollmentEngine(androidContext(), get(), get())
+    }
+    single<VoiceIdentityRepository> {
+        VoiceIdentityRepositoryImpl(
+            context = androidContext(),
+            httpClient = get(),
+            authRepository = get(),
+            baseUrl = get(named("backend_base_url")),
+            verificationEngine = get(),
+            enrollmentEngine = get(),
+            embeddingProvider = get(),
+            tokenStore = get()
+        )
+    }
 
     // ── Security & Core ───────────────────────────────────────────────────────
     single { InputSanitizer() }
@@ -156,8 +185,8 @@ val appModule = module {
     }
 
     // ── Memory ────────────────────────────────────────────────────────────────
-    single<MemoryRepository> { MemoryRepositoryImpl(get(), get(), get()) }
-    single<ChatMemoryRepository> { get<MemoryRepository>() }
+    single<MemoryRepository> { MemoryRepositoryImpl(get(), get(named("backend_base_url")), get()) }
+    single<ChatMemoryRepository> { LocalChatMemoryRepositoryImpl(get()) }
 
     // ── Voice & Audio ─────────────────────────────────────────────────────────
     single { com.swara.ai.domain.voice.WakeWordDetector(androidContext()) }

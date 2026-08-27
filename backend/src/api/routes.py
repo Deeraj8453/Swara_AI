@@ -9,7 +9,10 @@ from src.api.endpoints import (
     meeting,
     vision,
     interview,
-    admin
+    admin,
+    memory,
+    voice_identity,
+    step_up_auth
 )
 
 api_router = APIRouter()
@@ -23,3 +26,6 @@ api_router.include_router(meeting.router, prefix="/meeting", tags=["meeting"])
 api_router.include_router(vision.router, prefix="/vision", tags=["vision"])
 api_router.include_router(interview.router, prefix="/interview", tags=["interview"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
+api_router.include_router(memory.router, prefix="/memories", tags=["memory"])
+api_router.include_router(voice_identity.router, prefix="/voice-identity", tags=["voice-identity"])
+api_router.include_router(step_up_auth.router, prefix="/step-up-auth", tags=["step-up-auth"])
