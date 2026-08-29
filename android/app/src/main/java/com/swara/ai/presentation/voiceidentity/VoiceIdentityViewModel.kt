@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
  * Handles the enrollment flow, verification state, and settings management.
  */
 class VoiceIdentityViewModel(
-    private val voiceIdentityRepository: VoiceIdentityRepository
+    private val voiceIdentityRepository: VoiceIdentityRepository,
+    private val stepUpAuthManager: com.swara.ai.domain.auth.StepUpAuthManager
 ) : ViewModel() {
 
     // ─── Exposed UI State ────────────────────────────────────────────────────
@@ -53,6 +54,24 @@ class VoiceIdentityViewModel(
     val isVerifying: StateFlow<Boolean> = verificationState.map { state ->
         state is VerificationState.Unverified && state.reason == "Verifying..."
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), false)
+
+    /** Unified owner identity state machine - single source of truth for "who is speaking" */
+    val ownerIdentityState: StateFlow<OwnerIdentityState> = voiceIdentityRepository.ownerIdentityState
+
+    /** Whether the owner is currently verified (high confidence) */
+    val isOwnerVerified: StateFlow<Boolean> = ownerIdentityState.map { state ->
+        state is OwnerIdentityState.VerifiedOwner
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), false)
+
+    /** Current verification confidence if verified */
+    val verificationConfidence: StateFlow<Float?> = ownerIdentityState.map { state ->
+        when (state) {
+            is OwnerIdentityState.VerifiedOwner -> state.confidence
+            is OwnerIdentityState.LowConfidence -> state.confidence
+            is OwnerIdentityState.UnknownSpeaker -> state.confidence
+            else -> null
+        }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), null)
 
     // ─── Public API ──────────────────────────────────────────────────────────
 
@@ -127,6 +146,53 @@ class VoiceIdentityViewModel(
      */
     suspend fun reEnroll(provider: String = "android_default"): String {
         return voiceIdentityRepository.reEnroll(provider)
+    }
+
+    /**
+     * Capture and verify speaker for hands-free wake-word flow.
+     * Captures a short verification sample and updates owner identity state.
+     * 
+     * @return OwnerIdentityState after verification
+     */
+    suspend fun captureAndVerifySpeaker(): OwnerIdentityState {
+        return voiceIdentityRepository.captureAndVerifySpeaker()
+    }
+
+    /**
+     * Check if an action is allowed given current identity state.
+     * 
+     * @param actionSensitivity Sensitivity of the action
+     * @param actionName Human-readable action name
+     * @return Policy decision
+     */
+    suspend fun checkActionAccess(actionSensitivity: ActionSensitivity, actionName: String): IdentityPolicyDecision {
+        return voiceIdentityRepository.checkActionAccess(actionSensitivity, actionName)
+    }
+
+    /**
+     * Invalidate the current verified owner session.
+     */
+    suspend fun invalidateVerifiedSession() {
+        voiceIdentityRepository.invalidateVerifiedSession()
+    }
+
+    /** Current step-up authentication state */
+    val stepUpAuthState: StateFlow<com.swara.ai.domain.auth.StepUpAuthState> = stepUpAuthManager.stepUpAuthState
+
+    /**
+     * Initiate step-up authentication for a sensitive action.
+     * 
+     * @param action The action requiring step-up
+     * @param sessionId Backend step-up session ID
+     * @return StepUpAuthResult
+     */
+    suspend fun performStepUpAuth(action: String, sessionId: String): com.swara.ai.domain.auth.StepUpAuthResult {
+        return stepUpAuthManager.authenticate(action, sessionId)
+    }
+
+    /** Cancel any ongoing step-up authentication */
+    fun cancelStepUpAuth() {
+        stepUpAuthManager.cancel()
     }
 
     // ─── Data Classes ────────────────────────────────────────────────────────

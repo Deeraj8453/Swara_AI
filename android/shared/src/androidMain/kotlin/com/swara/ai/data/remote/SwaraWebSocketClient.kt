@@ -52,11 +52,12 @@ class SwaraWebSocketClient(
     }
 
     /** Send a chat message JSON frame. */
-    override fun sendMessage(text: String, preferredLanguage: String, autoDetect: Boolean) {
+    override fun sendMessage(text: String, preferredLanguage: String, autoDetect: Boolean, includePersonalContext: Boolean = true) {
         val payload = JSONObject().apply {
             put("text", text)
             put("preferred_language", preferredLanguage)
             put("auto_detect", autoDetect)
+            put("include_personal_context", includePersonalContext)
         }.toString()
         val sent = webSocket?.send(payload) ?: false
         if (!sent) SwaraLogger.w(TAG, "Message dropped — socket not open")

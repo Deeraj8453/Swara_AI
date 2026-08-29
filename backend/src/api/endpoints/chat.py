@@ -95,10 +95,12 @@ async def websocket_stream(
                 user_text = payload.get("text", "")
                 preferred_lang = payload.get("preferred_language", "en-US")
                 auto_detect = payload.get("auto_detect", True)
+                include_personal_context = payload.get("include_personal_context", True)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 user_text = data
                 preferred_lang = "en-US"
                 auto_detect = True
+                include_personal_context = True
 
             if not user_text.strip():
                 continue
@@ -119,11 +121,14 @@ async def websocket_stream(
             base_prompt = PromptManager.get_prompt("chat", "v1")
             
             # ── Context Builder (Memory) ──────────────────────────────────────
-            mem_manager = MemoryManager(db, str(user.id))
-            top_memories = await mem_manager.search_memories(user_text, top_k=3)
             memory_context = "No relevant memories found."
-            if top_memories:
-                memory_context = "\n".join([f"- {mem.content}" for mem in top_memories])
+            if include_personal_context:
+                mem_manager = MemoryManager(db, str(user.id))
+                top_memories = await mem_manager.search_memories(user_text, top_k=3)
+                if top_memories:
+                    memory_context = "\n".join([f"- {mem.content}" for mem in top_memories])
+            else:
+                memory_context = "Personal context disabled for this request."
 
             system_prompt = base_prompt + f"\n\nCRITICAL INSTRUCTION: Respond in {target_lang}."
             system_prompt += f"\n\nRELEVANT USER MEMORIES (Use this context to personalize your response, but do not mention them unless relevant):\n{memory_context}"

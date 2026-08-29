@@ -18,7 +18,7 @@ interface SwaraNetworkClient {
     fun connect(url: String)
 
     /** Send a chat message to the server. */
-    fun sendMessage(text: String, preferredLanguage: String = "en-US", autoDetect: Boolean = true)
+    fun sendMessage(text: String, preferredLanguage: String = "en-US", autoDetect: Boolean = true, includePersonalContext: Boolean = true)
 
     /** Disconnect and stop reconnection loop. */
     fun disconnect()

@@ -1,5 +1,7 @@
 package com.swara.ai.presentation.voiceidentity
 
+import android.media.AudioFormat
+import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Bundle
 import android.util.Base64
@@ -28,7 +30,7 @@ import kotlinx.coroutines.launch
  * VoiceEnrollmentScreen.kt
  *
  * Voice enrollment flow UI with step-by-step sample collection.
- * Records audio using MediaRecorder and submits to backend.
+ * Records audio using AudioRecord (16kHz 16-bit PCM mono) for backend compatibility.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,7 +43,7 @@ fun VoiceEnrollmentScreen(
     val context = LocalContext.current
 
     // Recording state
-    var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var audioRecord by remember { mutableStateOf<AudioRecord?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var recordedAudio by remember { mutableStateOf<ByteArray?>(null) }
     val recordingScope = remember { CoroutineScope(Job() + Dispatchers.IO) }
@@ -49,6 +51,11 @@ fun VoiceEnrollmentScreen(
     // Audio visualizer state
     var audioAmplitude by remember { mutableStateOf(0f) }
     var visualizerJob by remember { mutableStateOf<Job?>(null) }
+
+    // Audio configuration matching backend requirements
+    private val SAMPLE_RATE = 16000
+    private val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
+    private val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 
     // Handle enrollment progress updates
     LaunchedEffect(enrollmentProgress) {
@@ -168,19 +175,33 @@ fun VoiceEnrollmentScreen(
 
         recordingScope.launch(Dispatchers.IO) {
             try {
-                val recorder = MediaRecorder().apply {
-                    setAudioSource(MediaRecorder.AudioSource.MIC)
-                    setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP)
-                    setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB)
-                    setOutputFile(java.io.File(context.cacheDir, "enrollment_sample.3gp").absolutePath)
-                    prepare()
-                    start()
+                val minBufferSize = AudioRecord.getMinBufferSize(
+                    SAMPLE_RATE,
+                    CHANNEL_CONFIG,
+                    AUDIO_FORMAT
+                )
+                val bufferSize = maxOf(minBufferSize, SAMPLE_RATE * 2 * 2) // 2 seconds buffer
+
+                val recorder = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    SAMPLE_RATE,
+                    CHANNEL_CONFIG,
+                    AUDIO_FORMAT,
+                    bufferSize
+                )
+
+                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    throw IllegalStateException("AudioRecord failed to initialise")
                 }
-                mediaRecorder = recorder
+
+                audioRecord = recorder
+                recorder.startRecording()
                 isRecording = true
+                recordedAudio = null
 
                 // Start visualizer
-                startVisualizer()
+                startVisualizer(recorder)
+                Log.d("VoiceEnrollment", "AudioRecord started")
             } catch (e: Exception) {
                 Log.e("VoiceEnrollment", "Failed to start recording", e)
                 isRecording = false
@@ -193,22 +214,23 @@ fun VoiceEnrollmentScreen(
 
         recordingScope.launch(Dispatchers.IO) {
             try {
-                mediaRecorder?.apply {
-                    stop()
-                    release()
-                }
-                mediaRecorder = null
+                val recorder = audioRecord
+                audioRecord = null
                 isRecording = false
                 visualizerJob?.cancel()
 
-                // Read recorded file
-                val file = java.io.File(context.cacheDir, "enrollment_sample.3gp")
-                val audioBytes = file.readBytes()
-                file.delete()
+                recorder?.apply {
+                    stop()
+                    release()
+                }
+
+                // Use the recorded audio bytes directly
+                val audioBytes = recordedAudio ?: return@launch
+                recordedAudio = null
 
                 // Convert to base64 and submit
                 val audioBase64 = Base64.encodeToString(audioBytes, Base64.DEFAULT)
-                
+
                 // Submit on main thread
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     viewModel.submitEnrollmentSample(audioBase64)
@@ -224,14 +246,15 @@ fun VoiceEnrollmentScreen(
         if (isRecording) {
             recordingScope.launch(Dispatchers.IO) {
                 try {
-                    mediaRecorder?.apply {
+                    val recorder = audioRecord
+                    audioRecord = null
+                    isRecording = false
+                    visualizerJob?.cancel()
+                    recorder?.apply {
                         stop()
                         release()
                     }
-                    mediaRecorder = null
-                    isRecording = false
-                    visualizerJob?.cancel()
-                    java.io.File(context.cacheDir, "enrollment_sample.3gp").delete()
+                    recordedAudio = null
                 } catch (e: Exception) {
                     Log.e("VoiceEnrollment", "Failed to stop recording", e)
                 }
@@ -239,20 +262,53 @@ fun VoiceEnrollmentScreen(
         }
     }
 
-    private fun startVisualizer() {
+    private fun startVisualizer(recorder: AudioRecord) {
         visualizerJob = recordingScope.launch(Dispatchers.Main) {
-            val recorder = mediaRecorder ?: return@launch
+            val buffer = ShortArray(160) // 10ms at 16kHz
             while (isRecording) {
                 try {
-                    val amp = recorder.maxAmplitude
-                    // Normalize amplitude (0-32767) to 0-1
-                    audioAmplitude = (amp / 32767.0f).coerceIn(0f, 1f)
+                    val read = recorder.read(buffer, 0, buffer.size)
+                    if (read > 0) {
+                        // Calculate RMS for visualizer
+                        var sumSquares = 0L
+                        for (i in 0 until read) {
+                            val sample = buffer[i].toLong()
+                            sumSquares += sample * sample
+                        }
+                        val rms = Math.sqrt(sumSquares.toDouble() / read)
+                        // Normalize (rough approximation)
+                        audioAmplitude = (rms / 5000.0).coerceIn(0.0, 1.0).toFloat()
+                    }
                 } catch (e: Exception) {
                     // Ignore
                 }
                 kotlinx.coroutines.delay(50)
             }
             audioAmplitude = 0f
+        }
+    }
+
+    // Capture audio data in background
+    private fun captureAudioData() {
+        recordingScope.launch(Dispatchers.IO) {
+            val recorder = audioRecord ?: return@launch
+            val buffer = ByteArray(SAMPLE_RATE * 2 * 10) // 10 seconds max
+            var totalRead = 0
+
+            while (isRecording && totalRead < buffer.size) {
+                val remaining = buffer.size - totalRead
+                val read = recorder.read(buffer, totalRead, remaining.coerceAtMost(4096))
+                if (read > 0) {
+                    totalRead += read
+                } else if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
+                    Log.e("VoiceEnrollment", "AudioRecord read error: $read")
+                    break
+                }
+            }
+
+            if (totalRead > 0) {
+                recordedAudio = buffer.copyOf(totalRead)
+            }
         }
     }
 }

@@ -16,6 +16,8 @@ import com.swara.ai.presentation.history.HistoryScreen
 import com.swara.ai.presentation.login.LoginScreen
 import com.swara.ai.presentation.settings.SettingsScreen
 import com.swara.ai.presentation.splash.SplashScreen
+import com.swara.ai.presentation.memory.MemoryScreen
+import com.swara.ai.presentation.device.DeviceScreen
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
 
@@ -29,6 +31,11 @@ sealed class Screen(val route: String) {
     object Settings : Screen("settings")
     object Profile : Screen("profile")
     object History : Screen("history")
+    object Memory : Screen("memory")
+    object Devices : Screen("devices")
+    object VoiceIdentitySettings : Screen("voice_identity_settings")
+    object VoiceEnrollment : Screen("voice_enrollment")
+    object VoiceVerificationTest : Screen("voice_verification_test")
 }
 
 @Composable
@@ -94,7 +101,9 @@ fun NavGraph(
                     navController.navigate(Screen.History.route)
                 },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
-                onNavigateToProfile = { navController.navigate(Screen.Profile.route) }
+                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToMemory = { navController.navigate(Screen.Memory.route) },
+                onNavigateToDevices = { navController.navigate(Screen.Devices.route) }
             )
         }
 
@@ -121,9 +130,38 @@ fun NavGraph(
         composable(route = Screen.History.route) {
             HistoryScreen(
                 onNavigateToChat = { convId -> 
-                    // TODO: Implement conversation ID passing to ChatScreen if needed
                     navController.navigate(Screen.Chat.route) 
                 }
+            )
+        }
+
+        composable(route = Screen.Memory.route) {
+            MemoryScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.Devices.route) {
+            DeviceScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.VoiceIdentitySettings.route) {
+            com.swara.ai.presentation.voiceidentity.VoiceIdentitySettingsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.VoiceEnrollment.route) {
+            com.swara.ai.presentation.voiceidentity.VoiceEnrollmentScreen(
+                navController = navController
+            )
+        }
+
+        composable(route = Screen.VoiceVerificationTest.route) {
+            com.swara.ai.presentation.voiceidentity.VoiceVerificationTestScreen(
+                navController = navController
             )
         }
     }

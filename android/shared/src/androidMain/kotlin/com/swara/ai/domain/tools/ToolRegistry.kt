@@ -61,8 +61,9 @@ class ToolRegistry (
 /**
  * Parses the AI token stream for [TOOL_CALL:{...}] blocks and executes them.
  *
- * all SwaraTool calls now flow through [ToolRiskEngine] before
+ * all SwaraTool calls now flow through [ToolRiskEngine] and [ToolAuthorizationLayer] before
  * execution. HIGH/CRITICAL risk tools suspend until the user confirms.
+ * Identity-based authorization is enforced for all personal/sensitive tools.
  *
  * Returns the same tokens with any TOOL_CALL blocks replaced by their results,
  * so the final conversation text reads naturally.
@@ -70,7 +71,8 @@ class ToolRegistry (
 class ToolDispatcherImpl (
     private val registry: ToolRegistry,
     private val riskEngine: ToolRiskEngine,
-    private val auditLogger: com.swara.ai.domain.audit.AuditLogger
+    private val auditLogger: com.swara.ai.domain.audit.AuditLogger,
+    private val authorizationLayer: ToolAuthorizationLayer
 ) : ToolDispatcher {
     companion object {
         private const val TAG = "ToolDispatcher"
@@ -79,7 +81,7 @@ class ToolDispatcherImpl (
 
     /**
      * Process an accumulated AI response string.
-     * Finds all TOOL_CALL blocks, evaluates risk, executes if permitted,
+     * Finds all TOOL_CALL blocks, evaluates risk and identity authorization, executes if permitted,
      * and substitutes results inline.
      */
     override suspend fun processResponse(response: String): String {
@@ -107,7 +109,7 @@ class ToolDispatcherImpl (
 
     /**
      * Directly execute a SwaraTool by name (used by Agent Framework).
-     * All calls flow through [ToolRiskEngine] for authorization.
+     * All calls flow through [ToolRiskEngine] and [ToolAuthorizationLayer] for authorization.
      */
     override suspend fun execute(name: String, args: Map<String, String>): String {
         val SwaraTool = registry.getTool(name)
@@ -115,6 +117,45 @@ class ToolDispatcherImpl (
 
         val description = "Execute SwaraTool '$name' with args: ${args.entries.take(3).joinToString { "${it.key}=${it.value.take(50)}" }}"
 
+        // First check identity-based authorization
+        val authDecision = authorizationLayer.authorizeTool(name, description)
+        when (authDecision) {
+            is ToolAuthorizationDecision.Deny -> {
+                Log.i(TAG, "SwaraTool '$name' denied by identity policy: ${authDecision.reason}")
+                auditLogger.log(
+                    action = description,
+                    toolName = name,
+                    riskLevel = SwaraTool.riskLevel,
+                    confirmed = false,
+                    outcome = com.swara.ai.domain.audit.AuditOutcome.DENIED,
+                    failureReason = authDecision.reason
+                )
+                return "Access denied: ${authDecision.reason}"
+            }
+            is ToolAuthorizationDecision.RequireStepUp -> {
+                Log.i(TAG, "SwaraTool '$name' requires step-up: ${authDecision.reason}")
+                // The UI layer should handle step-up auth and retry
+                return "Step-up authentication required: ${authDecision.reason}"
+            }
+            is ToolAuthorizationDecision.AllowLimited -> {
+                Log.w(TAG, "SwaraTool '$name' allowed with limitations: ${authDecision.reason}")
+                // Execute but note limitations in audit
+                auditLogger.log(
+                    action = description,
+                    toolName = name,
+                    riskLevel = SwaraTool.riskLevel,
+                    confirmed = false,
+                    outcome = com.swara.ai.domain.audit.AuditOutcome.SUCCESS,
+                    failureReason = "Limited access: ${authDecision.limitations.joinToString(", ")}"
+                )
+                // Continue to risk engine check
+            }
+            is ToolAuthorizationDecision.Allow -> {
+                // Continue to risk engine check
+            }
+        }
+
+        // Then check risk-based authorization
         return when (val decision = riskEngine.evaluate(SwaraTool, args, description)) {
             is ExecutionDecision.Allow -> {
                 Log.d(TAG, "Executing SwaraTool: $name")
@@ -143,7 +184,7 @@ class ToolDispatcherImpl (
                 }
             }
             is ExecutionDecision.Deny -> {
-                Log.i(TAG, "SwaraTool '$name' denied: ${decision.reason}")
+                Log.i(TAG, "SwaraTool '$name' denied by risk engine: ${decision.reason}")
                 "Action cancelled: ${decision.reason}"
             }
         }

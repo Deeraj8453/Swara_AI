@@ -1,6 +1,9 @@
 package com.swara.ai.data.remote
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.util.Base64
 import android.util.Log
 import com.swara.ai.data.local.TokenStore
@@ -10,12 +13,16 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -24,6 +31,7 @@ import org.json.JSONObject
  *
  * Android implementation of VoiceIdentityRepository.
  * Uses OkHttpClient directly for REST API calls to the backend.
+ * Maintains the OwnerIdentityState machine as single source of truth.
  */
 class VoiceIdentityRepositoryImpl(
     private val context: Context,
@@ -47,9 +55,16 @@ class VoiceIdentityRepositoryImpl(
         private const val KEY_QUALITY_SCORE = "voice_quality_score"
         private const val KEY_SAMPLE_COUNT = "voice_sample_count"
         private const val KEY_LAST_VERIFIED = "voice_last_verified"
+        
+        // Verification capture settings
+        private const val VERIFICATION_CAPTURE_DURATION_MS = 3000L // 3 seconds
+        private const val VERIFICATION_SAMPLE_RATE = 16000
+        private const val VERIFICATION_CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
+        private const val VERIFICATION_AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
     }
 
-    // Local state
+    // ─── Local State ──────────────────────────────────────────────────────────
+
     private val _voiceIdentityStatus = MutableStateFlow<VoiceIdentityStatus>(
         VoiceIdentityStatus.NotEnrolled("Not fetched")
     )
@@ -65,11 +80,32 @@ class VoiceIdentityRepositoryImpl(
     )
     override val enrollmentState: StateFlow<EnrollmentState> = _enrollmentState.asStateFlow()
 
+    // Owner Identity State Machine - Single Source of Truth
+    private val _ownerIdentityState = MutableStateFlow<OwnerIdentityState>(
+        OwnerIdentityState.Unenrolled("Not initialized")
+    )
+    override val ownerIdentityState: StateFlow<OwnerIdentityState> = _ownerIdentityState
+        .stateIn(
+            scope = CoroutineScope(Dispatchers.Main + Job()),
+            started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000),
+            initialValue = OwnerIdentityState.Unenrolled("Not initialized")
+        )
+
+    // Identity Policy Engine
+    private val identityPolicyEngine = DefaultIdentityPolicyEngine()
+
+    // Verification capture state
+    private var isCapturingVerification = false
+    private val verificationScope = CoroutineScope(Dispatchers.IO + Job())
+
     // Forward enrollment engine state
     init {
         enrollmentEngine.enrollmentState.distinctUntilChanged().collect { state ->
             _enrollmentState.value = state
         }
+        
+        // Initialize owner identity state from local status
+        initializeOwnerIdentityState()
     }
 
     // ─── Repository Interface ────────────────────────────────────────────────
@@ -127,10 +163,18 @@ class VoiceIdentityRepositoryImpl(
                 // Also start local enrollment engine
                 enrollmentEngine.startEnrollment(provider)
                 
+                // Update owner identity state
+                _ownerIdentityState.value = OwnerIdentityState.Enrolling(
+                    sessionId = sessionId,
+                    samplesCollected = 0,
+                    samplesRequired = 3
+                )
+                
                 return@withContext sessionId
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start enrollment", e)
+            _ownerIdentityState.value = OwnerIdentityState.Error(e.message ?: "Failed to start enrollment")
             throw RuntimeException("Failed to start enrollment: ${e.message}", e)
         }
     }
@@ -194,6 +238,7 @@ class VoiceIdentityRepositoryImpl(
                 val body = response.body?.string() ?: ""
                 if (!response.isSuccessful) {
                     Log.w(TAG, "completeEnrollment failed: HTTP ${response.code}")
+                    _ownerIdentityState.value = OwnerIdentityState.Error("HTTP ${response.code}")
                     return@withContext EnrollmentResult(
                         success = false,
                         voiceIdentityStatus = null,
@@ -211,6 +256,11 @@ class VoiceIdentityRepositoryImpl(
                     storeLocalEmbedding(Base64.decode(it, Base64.DEFAULT))
                 }
                 
+                // Update owner identity state
+                if (status is VoiceIdentityStatus.Enrolled) {
+                    updateOwnerIdentityStateEnrolled(status)
+                }
+                
                 return@withContext EnrollmentResult(
                     success = true,
                     voiceIdentityStatus = status as? VoiceIdentityStatus.Enrolled,
@@ -219,6 +269,7 @@ class VoiceIdentityRepositoryImpl(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to complete enrollment", e)
+            _ownerIdentityState.value = OwnerIdentityState.Error(e.message ?: "Failed to complete enrollment")
             return@withContext EnrollmentResult(
                 success = false,
                 voiceIdentityStatus = null,
@@ -245,6 +296,7 @@ class VoiceIdentityRepositoryImpl(
         }
         
         enrollmentEngine.cancelEnrollment(sessionId)
+        _ownerIdentityState.value = OwnerIdentityState.EnrollmentRequired
     }
 
     override suspend fun verifySpeaker(audioBase64: String): VerificationResult = withContext(Dispatchers.IO) {
@@ -256,6 +308,7 @@ class VoiceIdentityRepositoryImpl(
         if (localEmbedding != null) {
             val localResult = verificationEngine.verify(audioData, localEmbedding)
             _verificationState.value = localResult.state
+            updateOwnerIdentityStateFromVerification(localResult)
             return localResult
         }
         
@@ -281,11 +334,13 @@ class VoiceIdentityRepositoryImpl(
                         message = "Verification failed"
                     )
                     _verificationState.value = errorResult.state
+                    updateOwnerIdentityStateFromVerification(errorResult)
                     return@withContext errorResult
                 }
                 val json = JSONObject(body)
                 val result = parseVerificationResponse(json)
                 _verificationState.value = result.state
+                updateOwnerIdentityStateFromVerification(result)
                 return@withContext result
             }
         } catch (e: Exception) {
@@ -297,8 +352,42 @@ class VoiceIdentityRepositoryImpl(
                 message = e.message ?: "Verification failed"
             )
             _verificationState.value = errorResult.state
+            updateOwnerIdentityStateFromVerification(errorResult)
             return@withContext errorResult
         }
+    }
+
+    override suspend fun captureAndVerifySpeaker(): OwnerIdentityState = withContext(Dispatchers.IO) {
+        // Check if enrolled
+        val currentStatus = _voiceIdentityStatus.value
+        if (currentStatus !is VoiceIdentityStatus.Enrolled) {
+            return OwnerIdentityState.EnrollmentRequired
+        }
+
+        // Capture verification audio
+        _ownerIdentityState.value = OwnerIdentityState.Verifying
+        
+        val audioData = captureVerificationAudio()
+        if (audioData.isEmpty()) {
+            val errorState = OwnerIdentityState.Error("Failed to capture verification audio")
+            _ownerIdentityState.value = errorState
+            return errorState
+        }
+
+        // Verify locally first
+        val localEmbedding = getLocalEmbedding()
+        if (localEmbedding != null) {
+            val localResult = verificationEngine.verify(audioData, localEmbedding)
+            _verificationState.value = localResult.state
+            updateOwnerIdentityStateFromVerification(localResult)
+            return _ownerIdentityState.value
+        }
+
+        // Fallback to backend
+        val audioBase64 = Base64.encodeToString(audioData, Base64.DEFAULT)
+        val result = verifySpeaker(audioBase64)
+        updateOwnerIdentityStateFromVerification(result)
+        return _ownerIdentityState.value
     }
 
     override suspend fun deleteVoiceIdentity(): Boolean = withContext(Dispatchers.IO) {
@@ -318,6 +407,7 @@ class VoiceIdentityRepositoryImpl(
             }
             clearLocalEmbedding()
             updateLocalStatus(VoiceIdentityStatus.NotEnrolled("Deleted"))
+            _ownerIdentityState.value = OwnerIdentityState.Unenrolled("Voice identity deleted")
             return true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete voice identity", e)
@@ -348,10 +438,17 @@ class VoiceIdentityRepositoryImpl(
                 // Also start local enrollment
                 enrollmentEngine.startEnrollment(provider)
                 
+                _ownerIdentityState.value = OwnerIdentityState.Enrolling(
+                    sessionId = sessionId,
+                    samplesCollected = 0,
+                    samplesRequired = 3
+                )
+                
                 return@withContext sessionId
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start re-enrollment", e)
+            _ownerIdentityState.value = OwnerIdentityState.Error(e.message ?: "Failed to start re-enrollment")
             throw RuntimeException("Failed to start re-enrollment: ${e.message}", e)
         }
     }
@@ -375,11 +472,118 @@ class VoiceIdentityRepositoryImpl(
         Log.d(TAG, "Cleared local embedding")
     }
 
-    // ─── Private Helpers ────────────────────────────────────────────────────
+    override suspend fun checkActionAccess(actionSensitivity: ActionSensitivity, actionName: String): IdentityPolicyDecision {
+        val currentState = _ownerIdentityState.value
+        return identityPolicyEngine.checkAccess(currentState, actionSensitivity, actionName)
+    }
+
+    override suspend fun invalidateVerifiedSession() {
+        _ownerIdentityState.value = OwnerIdentityState.Unenrolled("Session invalidated")
+    }
+
+    override fun getActiveSessionId(): String? {
+        return enrollmentEngine.getActiveSessionId()
+    }
+
+    // ─── Private Helpers ──────────────────────────────────────────────────────
+
+    private fun initializeOwnerIdentityState() {
+        val status = _voiceIdentityStatus.value
+        when (status) {
+            is VoiceIdentityStatus.Enrolled -> updateOwnerIdentityStateEnrolled(status)
+            is VoiceIdentityStatus.NotEnrolled -> _ownerIdentityState.value = OwnerIdentityState.Unenrolled(status.reason)
+            is VoiceIdentityStatus.Disabled -> _ownerIdentityState.value = OwnerIdentityState.Unenrolled("Disabled")
+            is VoiceIdentityStatus.Error -> _ownerIdentityState.value = OwnerIdentityState.Error(status.message)
+            else -> _ownerIdentityState.value = OwnerIdentityState.EnrollmentRequired
+        }
+    }
+
+    private fun updateOwnerIdentityStateEnrolled(status: VoiceIdentityStatus.Enrolled) {
+        // Default to requiring verification - will be updated on actual verification
+        _ownerIdentityState.value = OwnerIdentityState.UnknownSpeaker(
+            confidence = 0f,
+            sessionExpiresAt = System.currentTimeMillis() + 2 * 60 * 1000 // 2 min for unknown
+        )
+    }
+
+    private fun updateOwnerIdentityStateFromVerification(result: VerificationResult) {
+        val now = System.currentTimeMillis()
+        val verifiedSessionTtl = 30 * 60 * 1000L // 30 minutes
+        val lowConfidenceTtl = 5 * 60 * 1000L // 5 minutes
+        val unknownSpeakerTtl = 2 * 60 * 1000L // 2 minutes
+
+        _ownerIdentityState.value = when (result.state) {
+            is VerificationState.Verified -> OwnerIdentityState.VerifiedOwner(
+                confidence = result.confidence,
+                verifiedAt = now,
+                sessionExpiresAt = now + verifiedSessionTtl
+            )
+            is VerificationState.LowConfidence -> OwnerIdentityState.LowConfidence(
+                confidence = result.confidence,
+                requiresStepUp = result.requiresStepUp,
+                sessionExpiresAt = now + lowConfidenceTtl
+            )
+            is VerificationState.UnknownSpeaker -> OwnerIdentityState.UnknownSpeaker(
+                confidence = result.confidence,
+                sessionExpiresAt = now + unknownSpeakerTtl
+            )
+            is VerificationState.EnrollmentRequired -> OwnerIdentityState.EnrollmentRequired
+            is VerificationState.Error -> OwnerIdentityState.Error(result.message)
+            else -> OwnerIdentityState.Error("Unknown verification state")
+        }
+    }
+
+    private fun captureVerificationAudio(): ByteArray {
+        val minBufferSize = AudioRecord.getMinBufferSize(
+            VERIFICATION_SAMPLE_RATE,
+            VERIFICATION_CHANNEL_CONFIG,
+            VERIFICATION_AUDIO_FORMAT
+        )
+        val bufferSize = maxOf(minBufferSize, VERIFICATION_SAMPLE_RATE * 2 * 2) // ~2 seconds buffer
+        
+        val record = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            VERIFICATION_SAMPLE_RATE,
+            VERIFICATION_CHANNEL_CONFIG,
+            VERIFICATION_AUDIO_FORMAT,
+            bufferSize
+        )
+
+        if (record.state != AudioRecord.STATE_INITIALIZED) {
+            Log.e(TAG, "AudioRecord failed to initialise for verification capture")
+            return ByteArray(0)
+        }
+
+        record.startRecording()
+        val targetBytes = VERIFICATION_SAMPLE_RATE * 2 * (VERIFICATION_CAPTURE_DURATION_MS / 1000) // 16-bit = 2 bytes
+        val audioBuffer = ByteArray(targetBytes)
+        var totalRead = 0
+
+        try {
+            while (totalRead < targetBytes) {
+                val read = record.read(audioBuffer, totalRead, targetBytes - totalRead)
+                if (read > 0) {
+                    totalRead += read
+                } else if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
+                    Log.e(TAG, "AudioRecord read error: $read")
+                    break
+                }
+            }
+        } finally {
+            record.stop()
+            record.release()
+        }
+
+        if (totalRead > 0) {
+            return audioBuffer.copyOf(totalRead)
+        }
+        return ByteArray(0)
+    }
 
     private fun updateLocalStatus(status: VoiceIdentityStatus) {
         _voiceIdentityStatus.value = status
         persistStatus(status)
+        initializeOwnerIdentityState()
     }
 
     private fun persistStatus(status: VoiceIdentityStatus) {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.rememberNavController
 import org.koin.androidx.compose.koinViewModel
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
@@ -15,6 +16,8 @@ import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PhoneAndroid
 
 val supportedLanguages = listOf(
     "en-US" to "English (US)",
@@ -43,6 +46,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = koinViewModel(),
     voiceIdentityViewModel: VoiceIdentityViewModel = koinViewModel()
 ) {
+    val navController = rememberNavController()
     val isProUser = billingRepository.isProUser.collectAsState(initial = false)
     val preferredLang by viewModel.preferredLanguage.collectAsState()
     val autoDetect by viewModel.autoDetectLanguage.collectAsState()
@@ -93,8 +97,7 @@ fun SettingsScreen(
                 
                 OutlinedButton(
                     onClick = { 
-                        // Navigate to Voice Identity Settings
-                        // navController.navigate("voice_identity_settings")
+                        navController.navigate("voice_identity_settings")
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -102,7 +105,68 @@ fun SettingsScreen(
                 }
             }
         }
-
+        
+        Spacer(modifier = Modifier.height(24.dp))
+        
+        // Memory & Devices Section
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Memory,
+                        contentDescription = "Memories",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Memories", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                OutlinedButton(
+                    onClick = { 
+                        navController.navigate("memory")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Manage Memories")
+                }
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = PhoneAndroid,
+                        contentDescription = "Devices",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                OutlinedButton(
+                    onClick = { 
+                        navController.navigate("devices")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Manage Devices")
+                }
+            }
+        }
+        
         Spacer(modifier = Modifier.height(24.dp))
         
         // Voice & Language Section

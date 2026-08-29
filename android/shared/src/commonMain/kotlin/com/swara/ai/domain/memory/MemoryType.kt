@@ -1,54 +1,71 @@
 package com.swara.ai.domain.memory
 
+import kotlinx.serialization.Serializable
+
 /**
  * MemoryType.kt
  */
 
-/**
- * Classifies the nature of a memory entry.
- *
- * Examples:
- *   PREFERENCE  → "I prefer dark mode" / "I like Kannada over Hindi"
- *   EPISODIC    → "Last week I went to Bangalore" / "I had a meeting with Rahul"
- *   SEMANTIC    → "The capital of Karnataka is Bengaluru" (factual knowledge)
- *   TASK        → "I have an interview at 10am tomorrow"
- *   PROFILE     → "My name is Deeraj" / "I'm a software engineer"
- *   WORKING     → Short-lived, session-scoped context (cleared after conversation)
- */
+@Serializable
 enum class MemoryType(
     val displayName: String,
     val defaultRetentionDays: Int,
-    val requiresExplicitApproval: Boolean
+    val requiresExplicitApproval: Boolean,
+    val defaultSensitivity: MemorySensitivity = MemorySensitivity.NORMAL
 ) {
     WORKING(
         displayName = "Session Context",
         defaultRetentionDays = 1,
-        requiresExplicitApproval = false
+        requiresExplicitApproval = false,
+        defaultSensitivity = MemorySensitivity.NORMAL
     ),
     EPISODIC(
         displayName = "Past Events",
         defaultRetentionDays = 90,
-        requiresExplicitApproval = false
+        requiresExplicitApproval = false,
+        defaultSensitivity = MemorySensitivity.NORMAL
     ),
     SEMANTIC(
         displayName = "Factual Knowledge",
         defaultRetentionDays = 365,
-        requiresExplicitApproval = false
+        requiresExplicitApproval = false,
+        defaultSensitivity = MemorySensitivity.NORMAL
     ),
     PREFERENCE(
         displayName = "Personal Preferences",
         defaultRetentionDays = 365,
-        requiresExplicitApproval = false
+        requiresExplicitApproval = false,
+        defaultSensitivity = MemorySensitivity.NORMAL
     ),
     TASK(
         displayName = "Tasks & Reminders",
         defaultRetentionDays = 30,
-        requiresExplicitApproval = false
+        requiresExplicitApproval = false,
+        defaultSensitivity = MemorySensitivity.SENSITIVE
     ),
     PROFILE(
         displayName = "Personal Profile",
         defaultRetentionDays = Int.MAX_VALUE,
-        requiresExplicitApproval = true  // High-impact: name, location, contacts
+        requiresExplicitApproval = true,  // High-impact: name, location, contacts
+        defaultSensitivity = MemorySensitivity.SENSITIVE
+    ),
+    RELATIONSHIP(
+        displayName = "Relationships",
+        defaultRetentionDays = 365,
+        requiresExplicitApproval = true,
+        defaultSensitivity = MemorySensitivity.SENSITIVE
+    ),
+    HEALTH(
+        displayName = "Health Information",
+        defaultRetentionDays = 365,
+        requiresExplicitApproval = true,
+        defaultSensitivity = MemorySensitivity.RESTRICTED
+    ),
+    FINANCIAL(
+        displayName = "Financial Information",
+        defaultRetentionDays = 365,
+        requiresExplicitApproval = true,
+        defaultSensitivity = MemorySensitivity.RESTRICTED
     )
 }
 
@@ -64,6 +81,7 @@ enum class MemoryType(
  * "Swara, what do you remember about me?" — this bypasses the filter
  * and shows everything.
  */
+@Serializable
 enum class MemorySensitivity(val displayLabel: String) {
     /** General, non-sensitive information. Freely shared with the LLM. */
     NORMAL("Normal"),
@@ -76,6 +94,7 @@ enum class MemorySensitivity(val displayLabel: String) {
 /**
  * How the memory entry was created.
  */
+@Serializable
 enum class MemorySource {
     /** The user explicitly stated this fact ("My name is Deeraj"). */
     USER_STATED,
@@ -83,4 +102,16 @@ enum class MemorySource {
     AI_INFERRED,
     /** Imported from a structured source (contacts, calendar, etc.). */
     SYSTEM_IMPORTED
+}
+
+/**
+ * Status of a memory entry.
+ */
+@Serializable
+enum class MemoryStatus {
+    ACTIVE,
+    ARCHIVED,
+    DELETED,
+    SUPERSEDED,
+    EXPIRED
 }

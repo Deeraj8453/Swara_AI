@@ -19,6 +19,9 @@ interface VoiceIdentityRepository {
     /** Current enrollment state as a Flow for reactive UI. */
     val enrollmentState: Flow<EnrollmentState>
 
+    /** Unified owner identity state machine - single source of truth for "who is speaking". */
+    val ownerIdentityState: Flow<OwnerIdentityState>
+
     /**
      * Fetch voice identity status from backend.
      * Updates local cache and emits new status.
@@ -66,6 +69,14 @@ interface VoiceIdentityRepository {
     suspend fun verifySpeaker(audioBase64: String): VerificationResult
 
     /**
+     * Capture and verify speaker for hands-free wake-word flow.
+     * Captures a short verification sample, verifies, and updates owner identity state.
+     * 
+     * @return OwnerIdentityState after verification
+     */
+    suspend fun captureAndVerifySpeaker(): OwnerIdentityState
+
+    /**
      * Delete voice identity on backend and locally.
      */
     suspend fun deleteVoiceIdentity(): Boolean
@@ -95,4 +106,24 @@ interface VoiceIdentityRepository {
      * Clear local embedding cache.
      */
     suspend fun clearLocalEmbedding()
+
+    /**
+     * Check if an action is allowed given current identity state.
+     * 
+     * @param actionSensitivity Sensitivity of the action
+     * @param actionName Human-readable action name
+     * @return Policy decision
+     */
+    suspend fun checkActionAccess(actionSensitivity: ActionSensitivity, actionName: String): IdentityPolicyDecision
+
+    /**
+     * Invalidate the current verified owner session.
+     * Called on device lock, logout, or identity change.
+     */
+    suspend fun invalidateVerifiedSession()
+
+    /**
+     * Get the active enrollment session ID if any.
+     */
+    fun getActiveSessionId(): String?
 }

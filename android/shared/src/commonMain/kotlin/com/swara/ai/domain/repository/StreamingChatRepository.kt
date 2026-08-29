@@ -20,11 +20,14 @@ interface StreamingChatRepository {
      *
      * The flow does NOT complete on error — it emits [StreamChunk.Error] and
      * continues (the WebSocket reconnects automatically).
+     *
+     * @param includePersonalContext Whether to include personal memories and context in the response
      */
     fun streamMessage(
         text: String,
         preferredLanguage: String = "en-US",
-        autoDetect: Boolean = true
+        autoDetect: Boolean = true,
+        includePersonalContext: Boolean = true
     ): Flow<StreamChunk>
 
     /** True when the WebSocket is connected and ready. */

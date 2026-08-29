@@ -79,9 +79,10 @@ class StreamingChatRepositoryImpl(
     override fun streamMessage(
         text: String,
         preferredLanguage: String,
-        autoDetect: Boolean
+        autoDetect: Boolean,
+        includePersonalContext: Boolean = true
     ): Flow<StreamChunk> = wsClient.events
-        .onStart { wsClient.sendMessage(text, preferredLanguage, autoDetect) }
+        .onStart { wsClient.sendMessage(text, preferredLanguage, autoDetect, includePersonalContext) }
         .filter { event ->
             event is WsEvent.Token || event is WsEvent.TurnComplete || event is WsEvent.Error
         }

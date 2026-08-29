@@ -63,6 +63,7 @@ val appModule = module {
     viewModel { com.swara.ai.presentation.history.HistoryViewModel(conversationRepository = get()) }
     viewModel { MemoryViewModel(memoryRepository = get()) }
     viewModel { VoiceIdentityViewModel(voiceIdentityRepository = get()) }
+    viewModel { DeviceViewModel(deviceRepository = get()) }
 
     // ── Voice Engine ──────────────────────────────────────────────────────────
     single<AudioSessionCoordinator> { AndroidAudioSessionCoordinator() }
@@ -103,7 +104,16 @@ val appModule = module {
     single { ShareTool(get()) }
     single { SpotifyTool(get()) }
     single { ToolRegistry(get(), get(), get(), get(), get(), get()) }
-    single<ToolDispatcher> { ToolDispatcherImpl(get(), get(), get()) }
+    single<DefaultRiskClassifier> { DefaultRiskClassifier() }
+    single<IdentityPolicyEngine> { DefaultIdentityPolicyEngine() }
+    single<ToolAuthorizationLayer> {
+        DefaultToolAuthorizationLayer(
+            riskClassifier = get(),
+            identityPolicyEngine = get(),
+            voiceIdentityRepository = get()
+        )
+    }
+    single<ToolDispatcher> { ToolDispatcherImpl(get(), get(), get(), get()) }
 
     // ── Agents ────────────────────────────────────────────────────────────────
     single { PlannerAgent(get(), get(), get(), get()) }
@@ -187,7 +197,10 @@ val appModule = module {
     // ── Memory ────────────────────────────────────────────────────────────────
     single<MemoryRepository> { MemoryRepositoryImpl(get(), get(named("backend_base_url")), get()) }
     single<ChatMemoryRepository> { LocalChatMemoryRepositoryImpl(get()) }
+    single<DeviceRepository> { DeviceRepositoryImpl(get(), get(named("backend_base_url")), get()) }
 
     // ── Voice & Audio ─────────────────────────────────────────────────────────
     single { com.swara.ai.domain.voice.WakeWordDetector(androidContext()) }
+    single<com.swara.ai.domain.voice.VoiceAntiSpoofingEngine> { com.swara.ai.domain.voice.AndroidVoiceAntiSpoofingEngine(androidContext()) }
+    single<com.swara.ai.domain.auth.StepUpAuthManager> { com.swara.ai.domain.auth.AndroidStepUpAuthManager(androidContext()) }
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.swara.ai.domain.auth.StepUpAuthState
 import com.swara.ai.domain.voice.*
 import com.swara.ai.presentation.util.ModifierExt
 import kotlinx.coroutines.launch
@@ -30,8 +31,12 @@ fun VoiceIdentitySettingsScreen(
     val context = LocalContext.current
     val status by viewModel.voiceIdentityStatus.collectAsState()
     val verificationState by viewModel.verificationState.collectAsState()
+    val ownerIdentityState by viewModel.ownerIdentityState.collectAsState()
     val isEnrolled by viewModel.isEnrolled.collectAsState()
     val isVerifying by viewModel.isVerifying.collectAsState()
+    val isOwnerVerified by viewModel.isOwnerVerified.collectAsState()
+    val verificationConfidence by viewModel.verificationConfidence.collectAsState()
+    val stepUpAuthState by viewModel.stepUpAuthState.collectAsState()
 
     // Fetch status on first load
     LaunchedEffect(Unit) {
@@ -62,14 +67,23 @@ fun VoiceIdentitySettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Status Card
+        // Status Card - Enhanced with OwnerIdentityState
         VoiceIdentityStatusCard(
             status = status,
+            ownerIdentityState = ownerIdentityState,
             verificationState = verificationState,
-            isVerifying = isVerifying
+            isVerifying = isVerifying,
+            isOwnerVerified = isOwnerVerified,
+            verificationConfidence = verificationConfidence
         )
 
         Spacer(modifier = Modifier.height(24.dp))
+
+        // Step-Up Auth Status (if active)
+        if (stepUpAuthState != StepUpAuthState.Idle) {
+            StepUpAuthStatusCard(stepUpAuthState = stepUpAuthState)
+            Spacer(modifier = Modifier.height(24.dp))
+        }
 
         // Actions based on enrollment state
         when {
@@ -116,8 +130,11 @@ fun VoiceIdentitySettingsScreen(
 @Composable
 fun VoiceIdentityStatusCard(
     status: VoiceIdentityStatus,
+    ownerIdentityState: OwnerIdentityState,
     verificationState: VerificationState,
-    isVerifying: Boolean
+    isVerifying: Boolean,
+    isOwnerVerified: Boolean,
+    verificationConfidence: Float?
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -135,8 +152,16 @@ fun VoiceIdentityStatusCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                StatusBadge(status = status, verificationState = verificationState, isVerifying = isVerifying)
+                OwnerIdentityStatusBadge(
+                    ownerIdentityState = ownerIdentityState,
+                    isVerifying = isVerifying,
+                    confidence = verificationConfidence
+                )
             }
+
+            // Identity Mode Indicator
+            Spacer(modifier = Modifier.height(12.dp))
+            IdentityModeIndicator(ownerIdentityState = ownerIdentityState)
 
             // Details for enrolled state
             if (status is VoiceIdentityStatus.Enrolled) {
@@ -144,42 +169,233 @@ fun VoiceIdentityStatusCard(
                 Divider()
                 Spacer(modifier = Modifier.height(16.dp))
                 EnrolledDetailsRow(status = status)
+                
+                // Verification confidence
+                verificationConfidence?.let { confidence ->
+                    Spacer(modifier = Modifier.height(12.dp))
+                    VerificationConfidenceBar(confidence = confidence)
+                }
             }
         }
     }
 }
 
 @Composable
-fun StatusBadge(
-    status: VoiceIdentityStatus,
-    verificationState: VerificationState,
-    isVerifying: Boolean
+fun OwnerIdentityStatusBadge(
+    ownerIdentityState: OwnerIdentityState,
+    isVerifying: Boolean,
+    confidence: Float?
 ) {
-    val (text, color) = when {
-        isVerifying -> Pair("Verifying...", MaterialTheme.colorScheme.primary)
-        status is VoiceIdentityStatus.Enrolled -> when (verificationState) {
-            is VerificationState.Verified -> Pair("Verified ✓", MaterialTheme.colorScheme.tertiary)
-            is VerificationState.LowConfidence -> Pair("Low Confidence ⚠", MaterialTheme.colorScheme.secondary)
-            is VerificationState.UnknownSpeaker -> Pair("Unknown Speaker ✗", MaterialTheme.colorScheme.error)
-            else -> Pair("Enrolled", MaterialTheme.colorScheme.primary)
-        }
-        status is VoiceIdentityStatus.NotEnrolled -> Pair("Not Enrolled", MaterialTheme.colorScheme.onSurfaceVariant)
-        status is VoiceIdentityStatus.Disabled -> Pair("Disabled", MaterialTheme.colorScheme.error)
-        status is VoiceIdentityStatus.Error -> Pair("Error", MaterialTheme.colorScheme.error)
-        else -> Pair("Enrolling...", MaterialTheme.colorScheme.primary)
+    val (text, color, icon) = when {
+        isVerifying -> Pair("Verifying...", MaterialTheme.colorScheme.primary, androidx.compose.material.icons.Icons.Default.HourglassEmpty)
+        ownerIdentityState is OwnerIdentityState.VerifiedOwner -> Pair(
+            "Verified Owner ✓ (${String.format("%.0f%%", (confidence ?: 1f) * 100)})",
+            MaterialTheme.colorScheme.tertiary,
+            androidx.compose.material.icons.Icons.Default.VerifiedUser
+        )
+        ownerIdentityState is OwnerIdentityState.LowConfidence -> Pair(
+            "Low Confidence ⚠ (${String.format("%.0f%%", (confidence ?: 0f) * 100)})",
+            MaterialTheme.colorScheme.secondary,
+            androidx.compose.material.icons.Icons.Default.Warning
+        )
+        ownerIdentityState is OwnerIdentityState.UnknownSpeaker -> Pair(
+            "Unknown Speaker ✗ (${String.format("%.0f%%", (confidence ?: 0f) * 100)})",
+            MaterialTheme.colorScheme.error,
+            androidx.compose.material.icons.Icons.Default.PersonOff
+        )
+        ownerIdentityState is OwnerIdentityState.StepUpRequired -> Pair(
+            "Step-Up Required",
+            MaterialTheme.colorScheme.secondary,
+            androidx.compose.material.icons.Icons.Default.Fingerprint
+        )
+        ownerIdentityState is OwnerIdentityState.Authenticating -> Pair(
+            "Authenticating...",
+            MaterialTheme.colorScheme.primary,
+            androidx.compose.material.icons.Icons.Default.HourglassEmpty
+        )
+        ownerIdentityState is OwnerIdentityState.Denied -> Pair(
+            "Denied",
+            MaterialTheme.colorScheme.error,
+            androidx.compose.material.icons.Icons.Default.Block
+        )
+        ownerIdentityState is OwnerIdentityState.Error -> Pair(
+            "Error",
+            MaterialTheme.colorScheme.error,
+            androidx.compose.material.icons.Icons.Default.Error
+        )
+        ownerIdentityState is OwnerIdentityState.EnrollmentRequired -> Pair(
+            "Enrollment Required",
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            androidx.compose.material.icons.Icons.Default.Mic
+        )
+        ownerIdentityState is OwnerIdentityState.Enrolling -> Pair(
+            "Enrolling...",
+            MaterialTheme.colorScheme.primary,
+            androidx.compose.material.icons.Icons.Default.HourglassEmpty
+        )
+        ownerIdentityState is OwnerIdentityState.Unenrolled -> Pair(
+            "Not Enrolled",
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            androidx.compose.material.icons.Icons.Default.MicOff
+        )
+        ownerIdentityState is OwnerIdentityState.Verifying -> Pair(
+            "Verifying...",
+            MaterialTheme.colorScheme.primary,
+            androidx.compose.material.icons.Icons.Default.HourglassEmpty
+        )
+        else -> Pair("Unknown", MaterialTheme.colorScheme.onSurfaceVariant, androidx.compose.material.icons.Icons.Default.Help)
     }
 
-    Box(
+    Row(
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .background(color.copy(alpha = 0.15f), androidx.compose.ui.graphics.CornerRadius(16.dp))
+            .background(color.copy(alpha = 0.15f), androidx.compose.ui.graphics.CornerRadius(16.dp)),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = "Status",
+            tint = color,
+            modifier = Modifier.size(16.dp).padding(end = 8.dp)
+        )
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
             color = color,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
         )
+    }
+}
+
+@Composable
+fun IdentityModeIndicator(ownerIdentityState: OwnerIdentityState) {
+    val (modeText, modeColor, modeDescription) = when (ownerIdentityState) {
+        is OwnerIdentityState.VerifiedOwner -> Triple(
+            "OWNER MODE",
+            MaterialTheme.colorScheme.tertiary,
+            "Full access to personal data, memories, and sensitive actions"
+        )
+        is OwnerIdentityState.LowConfidence -> Triple(
+            "LIMITED MODE",
+            MaterialTheme.colorScheme.secondary,
+            "Limited personal access — step-up required for sensitive actions"
+        )
+        is OwnerIdentityState.UnknownSpeaker -> Triple(
+            "PUBLIC MODE",
+            MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+            "Generic responses only — no access to personal data"
+        )
+        is OwnerIdentityState.StepUpRequired -> Triple(
+            "STEP-UP REQUIRED",
+            MaterialTheme.colorScheme.secondary,
+            "Biometric authentication needed for sensitive action"
+        )
+        is OwnerIdentityState.Authenticating -> Triple(
+            "AUTHENTICATING...",
+            MaterialTheme.colorScheme.primary,
+            "Please complete biometric authentication"
+        )
+        is OwnerIdentityState.Denied -> Triple(
+            "ACCESS DENIED",
+            MaterialTheme.colorScheme.error,
+            ownerIdentityState.reason
+        )
+        is OwnerIdentityState.Error -> Triple(
+            "ERROR",
+            MaterialTheme.colorScheme.error,
+            ownerIdentityState.message
+        )
+        else -> Triple(
+            "PUBLIC MODE",
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            "Voice identity not verified — generic responses only"
+        )
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = modeColor.copy(alpha = 0.1f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = modeText,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = modeColor,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = modeDescription,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun VerificationConfidenceBar(confidence: Float) {
+    val (color, label) = when {
+        confidence >= 0.75f -> Pair(MaterialTheme.colorScheme.tertiary, "High Confidence")
+        confidence >= 0.50f -> Pair(MaterialTheme.colorScheme.secondary, "Medium Confidence")
+        else -> Pair(MaterialTheme.colorScheme.error, "Low Confidence")
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+        ) {
+            Text("Verification Confidence", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${String.format("%.0f%%", confidence * 100)}", style = MaterialTheme.typography.bodySmall, color = color, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        LinearProgressIndicator(
+            progress = confidence,
+            modifier = Modifier.fillMaxWidth(),
+            color = color,
+            trackColor = color.copy(alpha = 0.2f)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+    }
+}
+
+@Composable
+fun StepUpAuthStatusCard(stepUpAuthState: StepUpAuthState) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Step-Up Authentication", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            
+            val (text, color) = when (stepUpAuthState) {
+                is StepUpAuthState.Authenticating -> Pair("Authenticating...", MaterialTheme.colorScheme.primary)
+                is StepUpAuthState.Succeeded -> Pair("Authentication successful for ${stepUpAuthState.action}", MaterialTheme.colorScheme.tertiary)
+                is StepUpAuthState.Failed -> Pair("Authentication failed: ${stepUpAuthState.reason}", MaterialTheme.colorScheme.error)
+                is StepUpAuthState.Cancelled -> Pair("Authentication cancelled", MaterialTheme.colorScheme.onSurfaceVariant)
+                is StepUpAuthState.Error -> Pair("Error: ${stepUpAuthState.message}", MaterialTheme.colorScheme.error)
+                else -> Pair("Ready", MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = color
+            )
+        }
     }
 }
 
@@ -393,6 +609,15 @@ fun VoiceIdentityInfoCard() {
                 icon = androidx.compose.material.icons.Icons.Default.PersonOff,
                 title = "Unknown Speaker Protection",
                 description = "When an unknown speaker is detected, only generic interactions are allowed. Private data requires verification."
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Divider()
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            InfoRow(
+                icon = androidx.compose.material.icons.Icons.Default.Shield,
+                title = "Anti-Spoofing (Future)",
+                description = "Voice liveness detection will be added to prevent replay/recording attacks. Currently requires step-up for sensitive actions."
             )
         }
     }
