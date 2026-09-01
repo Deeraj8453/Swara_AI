@@ -73,12 +73,28 @@ val appModule = module {
     single<VoiceEngine> { AndroidVoiceEngine(androidContext(), get(), get()) }
 
     // ── Voice Identity ────────────────────────────────────────────────────────
-    single<VoiceEmbeddingProvider> { VoiceEmbeddingProvider(androidContext()) }
+    single<SpeakerEmbeddingProvider> {
+        TfliteSpeakerEmbeddingProvider(androidContext(), VerificationConfig.DEFAULT)
+    }
+    single<AudioPreprocessor> {
+        AndroidAudioPreprocessor(PreprocessorConfig.DEFAULT)
+    }
     single<AndroidSpeakerVerificationEngine> {
-        AndroidSpeakerVerificationEngine(androidContext(), get())
+        AndroidSpeakerVerificationEngine(
+            context = androidContext(),
+            embeddingProvider = get(),
+            config = VerificationConfig.DEFAULT,
+            audioPreprocessor = get()
+        )
     }
     single<AndroidVoiceEnrollmentEngine> {
-        AndroidVoiceEnrollmentEngine(androidContext(), get(), get())
+        AndroidVoiceEnrollmentEngine(
+            context = androidContext(),
+            verificationEngine = get(),
+            embeddingProvider = get(),
+            audioPreprocessor = get(),
+            config = VerificationConfig.DEFAULT
+        )
     }
     single<VoiceIdentityRepository> {
         VoiceIdentityRepositoryImpl(

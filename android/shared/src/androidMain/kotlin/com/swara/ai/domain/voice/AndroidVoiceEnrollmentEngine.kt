@@ -13,19 +13,19 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Android implementation of VoiceEnrollmentEngine.
  * Manages enrollment sessions, sample collection, and embedding generation.
- * Sessions are stored in-memory (use persistent storage for production).
+ * Integrates with AudioPreprocessor for quality validation.
  */
 class AndroidVoiceEnrollmentEngine(
     private val context: Context,
     private val verificationEngine: AndroidSpeakerVerificationEngine,
-    private val embeddingProvider: VoiceEmbeddingProvider
+    private val embeddingProvider: SpeakerEmbeddingProvider,
+    private val audioPreprocessor: AudioPreprocessor? = null,
+    private val config: VerificationConfig = VerificationConfig.DEFAULT
 ) : VoiceEnrollmentEngine {
 
     companion object {
         private const val TAG = "VoiceEnrollmentEngine"
         private const val SESSION_TTL_MINUTES = 10
-        private const val MIN_SAMPLES = 3
-        private const val MAX_SAMPLES = 5
     }
 
     private val _enrollmentState = MutableStateFlow<EnrollmentState>(
@@ -46,8 +46,8 @@ class AndroidVoiceEnrollmentEngine(
             return System.currentTimeMillis() - createdAt > SESSION_TTL_MINUTES * 60 * 1000L
         }
         
-        fun canAcceptSample(): Boolean = samples.size < MAX_SAMPLES && !isExpired()
-        fun isComplete(): Boolean = samples.size >= MIN_SAMPLES
+        fun canAcceptSample(): Boolean = samples.size < config.enrollmentMaxSamples && !isExpired()
+        fun isComplete(): Boolean = samples.size >= config.enrollmentMinSamples
     }
 
     override suspend fun startEnrollment(provider: String): String = withContext(Dispatchers.IO) {
@@ -60,7 +60,7 @@ class AndroidVoiceEnrollmentEngine(
         _enrollmentState.value = EnrollmentState.InProgress(
             sessionId = sessionId,
             samplesCollected = 0,
-            samplesRequired = MIN_SAMPLES,
+            samplesRequired = config.enrollmentMinSamples,
             currentSampleQuality = null
         )
         
@@ -96,8 +96,13 @@ class AndroidVoiceEnrollmentEngine(
             )
         }
 
+        // Preprocess audio if preprocessor available
+        val processedAudio = audioPreprocessor?.let { preprocessor ->
+            preprocessor.process(audioData, AudioFormat.STANDARD_16KHZ_MONO).audioData
+        } ?: audioData
+
         // Validate audio quality
-        val quality = embeddingProvider.validateAudioQuality(audioData)
+        val quality = embeddingProvider.validateAudioQuality(processedAudio)
         if (!quality.isValid) {
             return@withContext SampleResult(
                 accepted = false,
@@ -108,23 +113,26 @@ class AndroidVoiceEnrollmentEngine(
         }
 
         // Accept sample
-        session.samples.add(audioData)
+        session.samples.add(processedAudio)
         val sampleIndex = session.samples.size
-        val samplesRemaining = maxOf(0, MIN_SAMPLES - sampleIndex)
+        val samplesRemaining = maxOf(0, config.enrollmentMinSamples - sampleIndex)
+
+        // Normalize quality score (0-1)
+        val normalizedQuality = (quality.rms / 5000f).coerceIn(0f, 1f)
 
         _enrollmentState.value = EnrollmentState.SampleAccepted(
             sampleIndex = sampleIndex,
-            qualityScore = quality.rms / 5000f, // Normalized quality
+            qualityScore = normalizedQuality,
             samplesRemaining = samplesRemaining
         )
 
-        Log.d(TAG, "Accepted sample $sampleIndex/${session.samples.size} for session $sessionId (RMS: ${quality.rms})")
+        Log.d(TAG, "Accepted sample $sampleIndex/${session.samples.size} for session $sessionId (RMS: ${quality.rms}, Quality: $normalizedQuality)")
         
         return@withContext SampleResult(
             accepted = true,
             sampleIndex = sampleIndex,
-            qualityScore = quality.rms / 5000f,
-            message = if (sampleIndex < MIN_SAMPLES) {
+            qualityScore = normalizedQuality,
+            message = if (sampleIndex < config.enrollmentMinSamples) {
                 "Sample $sampleIndex accepted. $samplesRemaining more needed."
             } else {
                 "Minimum samples reached. You can complete enrollment."
@@ -144,7 +152,7 @@ class AndroidVoiceEnrollmentEngine(
             return@withContext EnrollmentResult(
                 success = false,
                 voiceIdentityStatus = null,
-                message = "Need at least $MIN_SAMPLES samples"
+                message = "Need at least ${config.enrollmentMinSamples} samples"
             )
         }
 
@@ -157,7 +165,7 @@ class AndroidVoiceEnrollmentEngine(
             
             val enrolledStatus = VoiceIdentityStatus.Enrolled(
                 provider = session.provider,
-                modelVersion = "1.0",
+                modelVersion = embeddingProvider.modelVersion,
                 enrollmentVersion = 1,
                 qualityScore = calculateOverallQuality(session.samples),
                 sampleCount = session.samples.size,

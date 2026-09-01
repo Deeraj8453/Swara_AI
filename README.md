@@ -1,91 +1,96 @@
-# Swara AI — Intelligent Voice & AI Agent Platform
+# Swara AI
 
-> **"One Voice. Unlimited Intelligence."**
+Swara AI is a secure, voice-first personal AI assistant built to support natural conversation, multi-modal assistance, and proactive tool execution. It is engineered with a strict focus on privacy, multi-device synchronization, and contextual long-term memory. 
 
-Swara AI is an enterprise-grade, privacy-first AI Voice and Chat Companion built with **Kotlin Multiplatform (KMP)**, **Compose Multiplatform (CMP)**, and a **FastAPI** AI backend. It seamlessly integrates real-time voice interaction, multi-provider LLM orchestration, secure tool execution, and local-first semantic memory.
-
----
-
-## 🌟 Key Capabilities
-
-- **🎙️ Real-Time Voice & Wake Word:** Offline wake word detection with TFLite, low-latency streaming speech synthesis, and edge-to-edge voice UI.
-- **🧠 Multi-Provider AI Routing:** Dynamic model routing across Google Gemini, Anthropic Claude, OpenAI GPT, and local Ollama instances based on latency, complexity, and token budget.
-- **⚡ Compose Multiplatform UI:** Unified, reactive chat and assistant experience powered by Compose Multiplatform across supported clients.
-- **🛠️ Extensible Tool Calling:** Safe execution of device tools (alarms, calendar, contacts, clipboard) and cloud integrations (Google Workspace, Spotify, Knowledge Vault).
-- **🔒 Enterprise Security & Safety:** Multi-layered prompt injection detection, biometric authorization for high-risk actions, hardware Keystore encryption, and audit logging.
-- **💾 Local-First Semantic Memory:** Context-aware episodic and long-term memory retrieval using vector embeddings and structured storage.
-- **📈 Observability & Reliability:** Comprehensive metrics logging, latency monitoring, and resilient offline-first caching.
+The platform utilizes a Kotlin Multiplatform (KMP) shared core with a Compose Multiplatform (CMP) UI for Android, backed by an asynchronous Python FastAPI microservice architecture.
 
 ---
 
-## 🏗️ Architecture
+## ✨ Key Capabilities
 
-```
-Swara_AI/
-├── android/                   # Multiplatform Client Root
-│   ├── app/                   # Android Application Shell & Background Services
-│   │   └── src/main/java/com/swara/ai/
-│   │       ├── di/            # Koin Dependency Injection Modules
-│   │       └── service/       # Accessibility, Wake Word, and Floating Widget Services
-│   └── shared/                # Kotlin Multiplatform Shared Core & UI
-│       └── src/
-│           ├── commonMain/    # Multiplatform Domain, CMP UI, Presentation & Tool Interfaces
-│           └── androidMain/   # Android-specific Implementations & Platform Bridges
-├── backend/                   # Python FastAPI Service
-│   ├── app/                   # API Routers, AI Orchestrator, FAISS Vector Memory
-│   └── tests/                 # Backend Test Suite
-└── docs/                      # Technical Documentation & Architecture Specs
-```
+> **Note**: The features listed below reflect the *currently implemented and verified* functionality in the source code.
 
-### Tech Stack
-
-- **Client:** Kotlin Multiplatform, Compose Multiplatform, Koin DI, KotlinX Coroutines & Flow, Ktor Client, Room Database.
-- **Backend:** Python 3.11+, FastAPI, PostgreSQL, Redis, FAISS, LangChain / LiteLLM abstractions.
-- **AI Models:** Gemini 1.5 Pro/Flash, Claude 3.5 Sonnet / Haiku, GPT-4o / GPT-4o-mini, Local Ollama.
+- 💬 **AI Conversations**: Dynamic model routing across Gemini, Anthropic, and OpenAI based on task complexity.
+- 🎙️ **Voice Interaction**: Real-time speech-to-text (STT) and streaming text-to-speech (TTS) utilizing on-device engines.
+- 🧠 **Memory System**: Local-first semantic memory backed by FAISS vector embeddings, allowing Swara to remember user preferences and past context.
+- 🔐 **Secure Authentication**: Robust JWT-based authentication with Redis blocklisting, combined with biometric "Step-Up" authorization for sensitive tool execution.
+- 📱 **Multi-Device Management**: Seamlessly use Swara across multiple devices with optimistic locking (version control) to prevent sync conflicts, and remote device revocation.
+- ⚡ **Streaming Responses**: Ultra-low latency responses powered by WebSockets (`wss://`).
+- 🛠️ **AI Tools**: Safe execution of device tools (e.g., calendar, calculator, vision processing) managed by a strict multi-tiered Tool Authorization Layer (Public, Personal, Sensitive, Critical).
 
 ---
 
-## 🚀 Getting Started
+## 🏗️ System Overview
 
-### 1. Backend Setup
+```mermaid
+flowchart TD
+    User[User / Voice Input]
+    Android[Swara Android Client<br>KMP/CMP]
+    AuthLayer[Step-Up Auth<br>Biometrics]
+    Backend[FastAPI Backend]
+    Memory[FAISS Memory System]
+    Database[(PostgreSQL)]
+    Cache[(Redis)]
+    AI[AI Provider Router<br>Gemini / Claude / OpenAI]
 
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-### 2. Client Setup
-
-1. Configure your API keys and endpoints in `android/local.properties`:
-   ```properties
-   GEMINI_API_KEY=your_gemini_key
-   OPENAI_API_KEY=your_openai_key
-   ANTHROPIC_API_KEY=your_anthropic_key
-   SWARA_BACKEND_URL=http://10.0.2.2:8000
-   ```
-2. Open the `android/` directory in Android Studio (Jellyfish / Koala or newer).
-3. Build and run the `:app` module on an Android device or emulator (API 26+).
-
-```bash
-cd android
-./gradlew :app:assembleDebug
+    User <-->|Speech / Touch| Android
+    Android -.->|Requires| AuthLayer
+    Android <-->|WebSocket / REST| Backend
+    Backend <-->|Semantic Search| Memory
+    Backend <-->|CRUD & Sync| Database
+    Backend <-->|Session / Rate Limits| Cache
+    Backend <-->|Streaming Tokens| AI
 ```
 
 ---
 
 ## 📚 Documentation
 
-Detailed specifications and architecture references are available in the [`docs/`](file:///docs/) directory:
-- [AI Architecture](file:///docs/AI_ARCHITECTURE.md) — Multi-model routing and memory retrieval design
-- [System Architecture](file:///docs/ARCHITECTURE.md) — High-level platform architecture and data flow
-- [Tech Decisions](file:///docs/TECH_DECISIONS.md) — Rationale behind architectural and framework choices
-- [Risk Analysis](file:///docs/RISK_ANALYSIS.md) — Threat model and security mitigations
+The documentation is organized by topic to help you navigate the system architecture, features, and deployment setup:
+
+### Getting Started
+- [Overview](file:///docs/getting_started/overview.md)
+- [Installation](file:///docs/getting_started/installation.md)
+- [Configuration](file:///docs/getting_started/configuration.md)
+
+### Architecture
+- [System Overview](file:///docs/architecture/system_overview.md)
+- [Android Architecture](file:///docs/architecture/android_architecture.md)
+- [Backend Architecture](file:///docs/architecture/backend_architecture.md)
+- [AI Architecture](file:///docs/architecture/ai_architecture.md)
+- [Memory Architecture](file:///docs/architecture/memory_architecture.md)
+- [Voice Architecture](file:///docs/architecture/voice_architecture.md)
+- [Security Architecture](file:///docs/architecture/security_architecture.md)
+- [Multi-Device Architecture](file:///docs/architecture/multi_device_architecture.md)
+
+### Features
+- [Chat & Conversations](file:///docs/features/chat.md)
+- [Voice Interaction](file:///docs/features/voice.md)
+- [Memory System](file:///docs/features/memory.md)
+- [Device Management](file:///docs/features/device_management.md)
+- [AI Tools](file:///docs/features/tools.md)
+
+### Guides
+- [Backend Setup](file:///docs/guides/backend_setup.md)
+- [Android Real-Device Testing](file:///docs/guides/android_real_device_testing.md)
+- [Troubleshooting](file:///docs/guides/troubleshooting.md)
+
+### Security
+- [Authentication](file:///docs/security/authentication.md)
+- [Authorization](file:///docs/security/authorization.md)
+- [Voice Identity](file:///docs/security/voice_identity.md)
+- [Threat Model](file:///docs/security/threat_model.md)
+- [Privacy Policy](file:///docs/security/privacy.md)
+
+---
+
+## ⚠️ Known Limitations & Requirements
+
+- **Android Compilation**: Requires JDK 17 and the `JAVA_HOME` environment variable to be set to successfully run `./gradlew assembleDebug`.
+- **Backend Tests**: The `fastapi-limiter` package requires `redis>=5.0.0`, and there is currently a known import breaking change in v0.2.0 that may affect the test suite runner (`conftest.py`).
+- **Voice Anti-Spoofing**: Currently stubbed (`Returns: Unavailable`) forcing biometric step-up for all sensitive actions until the TFLite anti-spoofing model is finalized.
 
 ---
 
 ## 📄 License
-
 Proprietary & Confidential. Copyright © Swara AI. All rights reserved.

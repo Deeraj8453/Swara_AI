@@ -11,14 +11,14 @@ import kotlinx.coroutines.withContext
  * AndroidSpeakerVerificationEngine.kt
  *
  * Android implementation of SpeakerVerificationEngine.
- * Uses VoiceEmbeddingProvider for embedding extraction and comparison.
- * 
- * In production, this should integrate a proper speaker verification model
- * (ECAPA-TDNN, x-vector, etc.) via TensorFlow Lite or ML Kit.
+ * Uses SpeakerEmbeddingProvider for embedding extraction and comparison.
+ * Supports configurable verification thresholds (STRICT/BALANCED/CONVENIENT).
  */
 class AndroidSpeakerVerificationEngine(
     private val context: Context,
-    private val embeddingProvider: VoiceEmbeddingProvider
+    private val embeddingProvider: SpeakerEmbeddingProvider,
+    private val config: VerificationConfig = VerificationConfig.DEFAULT,
+    private val audioPreprocessor: AudioPreprocessor? = null
 ) : SpeakerVerificationEngine {
 
     companion object {
@@ -49,8 +49,13 @@ class AndroidSpeakerVerificationEngine(
         _verificationState.value = VerificationState.Unverified("Verifying...")
 
         try {
+            // Preprocess audio if preprocessor available
+            val processedAudio = audioPreprocessor?.let {
+                it.process(audioData, AudioFormat.STANDARD_16KHZ_MONO).audioData
+            } ?: audioData
+
             // Validate audio quality
-            val quality = embeddingProvider.validateAudioQuality(audioData)
+            val quality = embeddingProvider.validateAudioQuality(processedAudio)
             if (!quality.isValid) {
                 return@withContext VerificationResult(
                     state = VerificationState.Error(quality.errorMessage!!),
@@ -61,16 +66,19 @@ class AndroidSpeakerVerificationEngine(
             }
 
             // Generate embedding from verification audio
-            val testEmbedding = embeddingProvider.generateEmbedding(listOf(audioData))
+            val testEmbedding = embeddingProvider.generateEmbedding(listOf(processedAudio))
 
             // Compare with enrolled embedding
             val confidence = embeddingProvider.compareEmbeddings(testEmbedding, enrolledEmbedding)
 
-            // Determine verification state
+            // Determine verification state using configurable thresholds
             val (state, requiresStepUp) = when {
-                confidence >= 0.75f -> Pair(VerificationState.Verified(confidence), false)
-                confidence >= 0.50f -> Pair(VerificationState.LowConfidence(confidence, true), true)
-                else -> Pair(VerificationState.UnknownSpeaker(confidence), true)
+                confidence >= config.thresholds.highConfidenceThreshold ->
+                    Pair(VerificationState.Verified(confidence), false)
+                confidence >= config.thresholds.lowConfidenceThreshold ->
+                    Pair(VerificationState.LowConfidence(confidence, true), true)
+                else ->
+                    Pair(VerificationState.UnknownSpeaker(confidence), true)
             }
 
             val result = VerificationResult(
@@ -86,7 +94,7 @@ class AndroidSpeakerVerificationEngine(
             )
 
             _verificationState.value = state
-            Log.d(TAG, "Verification result: ${result.message}")
+            Log.d(TAG, "Verification result: ${result.message} [thresholds: ${config.thresholds.securityLevel}]")
             result
 
         } catch (e: Exception) {
@@ -105,22 +113,29 @@ class AndroidSpeakerVerificationEngine(
     }
 
     override suspend fun generateEmbedding(samples: List<ByteArray>): ByteArray = withContext(Dispatchers.IO) {
-        if (samples.size < 3) {
-            throw IllegalArgumentException("Need at least 3 samples for enrollment")
+        if (samples.size < config.enrollmentMinSamples) {
+            throw IllegalArgumentException("Need at least ${config.enrollmentMinSamples} samples for enrollment")
         }
-        if (samples.size > 5) {
-            throw IllegalArgumentException("Maximum 5 samples allowed")
+        if (samples.size > config.enrollmentMaxSamples) {
+            throw IllegalArgumentException("Maximum ${config.enrollmentMaxSamples} samples allowed")
         }
 
+        // Preprocess all samples if preprocessor available
+        val processedSamples = audioPreprocessor?.let { preprocessor ->
+            samples.map { sample ->
+                preprocessor.process(sample, AudioFormat.STANDARD_16KHZ_MONO).audioData
+            }
+        } ?: samples
+
         // Validate all samples
-        for (sample in samples) {
+        for (sample in processedSamples) {
             val quality = embeddingProvider.validateAudioQuality(sample)
             if (!quality.isValid) {
                 throw IllegalArgumentException("Sample quality check failed: ${quality.errorMessage}")
             }
         }
 
-        return embeddingProvider.generateEmbedding(samples)
+        return embeddingProvider.generateEmbedding(processedSamples)
     }
 
     override fun validateAudioQuality(audioData: ByteArray): AudioQualityMetrics {
