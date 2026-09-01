@@ -12,7 +12,7 @@ aiosqlite>=0.20.0
 
 # ── Cache / Rate Limiting ─────────────────────────────────────────────────────
 redis>=5.0.0          # FIX: was <5.0.0, blocking security patches
-fastapi-limiter==0.1.5
+fastapi-limiter>=0.2.0
 
 # ── Security ──────────────────────────────────────────────────────────────────
 python-jose[cryptography]>=3.3.0
