@@ -11,6 +11,7 @@ import com.swara.ai.domain.audit.AuditEventEntity
 
 /**
  * SwaraDatabase.kt
+ * Phase 11: Extended with offline sync entities.
  */
 @Database(
     entities = [
@@ -19,6 +20,9 @@ import com.swara.ai.domain.audit.AuditEventEntity
         TimerEntity::class,
         ConversationEntity::class,
         MemoryEntity::class,
+        DeviceEntity::class,
+        SyncQueueEntity::class,
+        SyncMetadataEntity::class,
         NoteEntity::class,
         TodoEntity::class,
         AiUsageEvent::class,
@@ -31,13 +35,16 @@ import com.swara.ai.domain.audit.AuditEventEntity
         AiResponseCacheEntity::class,
         AuditEventEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class SwaraDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun conversationDao(): ConversationDao
     abstract fun memoryDao(): MemoryDao
+    abstract fun deviceDao(): DeviceDao
+    abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun syncMetadataDao(): SyncMetadataDao
     abstract fun noteDao(): NoteDao
     abstract fun todoDao(): TodoDao
     abstract fun aiUsageDao(): AiUsageDao

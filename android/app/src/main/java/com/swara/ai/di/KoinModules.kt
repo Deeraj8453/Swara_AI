@@ -10,6 +10,8 @@ import com.swara.ai.domain.voice.*
 import com.swara.ai.data.local.*
 import com.swara.ai.data.remote.*
 import com.swara.ai.data.local.LocalChatMemoryRepositoryImpl
+import com.swara.ai.data.local.LocalMemoryRepositoryImpl
+import com.swara.ai.data.local.LocalDeviceRepositoryImpl
 import com.swara.ai.domain.system.BillingRepository
 import com.swara.ai.domain.system.SystemIntentsRepository
 import com.swara.ai.presentation.splash.SplashViewModel
@@ -17,6 +19,7 @@ import com.swara.ai.presentation.login.AuthViewModel
 import com.swara.ai.presentation.chat.ChatViewModel
 import com.swara.ai.presentation.memory.MemoryViewModel
 import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel
+import com.swara.ai.presentation.device.DeviceViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -136,10 +139,14 @@ val appModule = module {
     }
     single { get<SwaraDatabase>().memoryDao() }
     single { get<SwaraDatabase>().conversationDao() }
+    single { get<SwaraDatabase>().deviceDao() }
+    single { get<SwaraDatabase>().syncQueueDao() }
+    single { get<SwaraDatabase>().syncMetadataDao() }
     single { get<SwaraDatabase>().aiUsageDao() }
 
-    // ── Secure Token Storage ──────────────────────────────────────────────────
+    // ── Secure Storage ────────────────────────────────────────────────────────
     single { TokenStore(androidContext()) }
+    single { UserStore(androidContext()) }
 
     // ── Network (OkHttp) ─────────────────────────────────────────────────────
     // The OkHttpClient is configured with certificate pinning and timeouts.
@@ -194,10 +201,39 @@ val appModule = module {
         )
     }
 
-    // ── Memory ────────────────────────────────────────────────────────────────
-    single<MemoryRepository> { MemoryRepositoryImpl(get(), get(named("backend_base_url")), get()) }
+    // ── Memory & Device (LOCAL-FIRST) ─────────────────────────────────────────
+    // LocalMemoryRepositoryImpl: writes to local DB, queues sync, triggers background sync
+    single<MemoryRepository> { LocalMemoryRepositoryImpl(
+        memoryDao = get(),
+        syncQueueDao = get(),
+        syncRepository = get(),
+        userStore = get()
+    ) }
     single<ChatMemoryRepository> { LocalChatMemoryRepositoryImpl(get()) }
-    single<DeviceRepository> { DeviceRepositoryImpl(get(), get(named("backend_base_url")), get()) }
+
+    // LocalDeviceRepositoryImpl: writes to local DB, queues sync, triggers background sync
+    single<DeviceRepository> { LocalDeviceRepositoryImpl(
+        deviceDao = get(),
+        syncQueueDao = get(),
+        syncRepository = get(),
+        userStore = get()
+    ) }
+
+    // SyncRepository: background sync engine with WorkManager + exponential backoff
+    single<SyncRepository> { SyncRepositoryImpl(
+        context = androidContext(),
+        memoryDao = get(),
+        deviceDao = get(),
+        syncQueueDao = get(),
+        syncMetadataDao = get(),
+        memoryRepository = get(), // Remote repository for push/pull
+        deviceRepository = get(), // Remote repository for push/pull
+        authRepository = get(),
+        baseUrl = get(named("backend_base_url")),
+        userStore = get(),
+        tokenStore = get(),
+        httpClient = get()
+    ) }
 
     // ── Voice & Audio ─────────────────────────────────────────────────────────
     single { com.swara.ai.domain.voice.WakeWordDetector(androidContext()) }
