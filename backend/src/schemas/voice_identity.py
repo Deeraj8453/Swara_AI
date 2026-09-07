@@ -21,7 +21,7 @@ class VoiceIdentityBase(BaseModel):
 class VoiceIdentityResponse(VoiceIdentityBase):
     id: uuid.UUID
     user_id: uuid.UUID
-    created_at: datetime
+    created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
     class Config:

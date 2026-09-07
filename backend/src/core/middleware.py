@@ -1,7 +1,7 @@
 import time
 import json
 import logging
-from fastapi import Request
+from fastapi import Request, HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
@@ -29,6 +29,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             response.headers["X-Process-Time"] = str(process_time)
             return response
             
+        except HTTPException:
+            # Re-raise HTTPException to let FastAPI handle it
+            raise
         except Exception as exc:
             process_time = time.time() - start_time
             log_dict = {

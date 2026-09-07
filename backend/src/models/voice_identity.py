@@ -1,16 +1,16 @@
 import uuid
 from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, LargeBinary, Float, UniqueConstraint
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from src.db.base_class import Base
+from src.db.types import GUID
 
 
 class VoiceIdentityProfile(Base):
     __tablename__ = "voice_identity_profiles"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    id = Column(GUID, primary_key=True, default=uuid.uuid4, index=True)
+    user_id = Column(GUID, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     
     status = Column(String(50), nullable=False, default="NOT_ENROLLED")
     provider = Column(String(100), nullable=False)

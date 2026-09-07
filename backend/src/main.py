@@ -6,7 +6,7 @@ from src.api.routes import api_router
 from src.core.middleware import LoggingMiddleware
 from src.core.redis_client import redis_client
 
-from fastapi_limiter import FastAPILimiter
+from fastapi_limiter.depends import RateLimiter as FastAPILimiter
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response

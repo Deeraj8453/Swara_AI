@@ -3,20 +3,20 @@ from typing import Optional, Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import Column, String, DateTime, ForeignKey, Boolean, func
-from sqlalchemy.dialects.postgresql import UUID
 import uuid
 from src.db.base_class import Base
 from src.core.redis_client import redis_client
 from src.db.session import get_db
 from fastapi import Depends
+from src.db.types import GUID
 
 
 class StepUpAuthSession(Base):
     """Temporary step-up authentication session for sensitive actions."""
     __tablename__ = "step_up_auth_sessions"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(GUID, primary_key=True, default=uuid.uuid4, index=True)
+    user_id = Column(GUID, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     action = Column(String(100), nullable=False)  # e.g., "view_memories", "delete_conversation"
     verified = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

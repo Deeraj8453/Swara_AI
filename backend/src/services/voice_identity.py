@@ -54,12 +54,14 @@ _enrollment_sessions: dict[uuid.UUID, EnrollmentSession] = {}
 
 
 def _cleanup_expired_sessions() -> None:
-    global _enrollment_sessions
     now = datetime.now(timezone.utc)
-    _enrollment_sessions = {
-        k: v for k, v in _enrollment_sessions.items()
-        if v.expires_at > now
-    }
+    # Modify in-place to preserve references
+    expired_keys = [
+        k for k, v in _enrollment_sessions.items()
+        if v.expires_at <= now
+    ]
+    for k in expired_keys:
+        del _enrollment_sessions[k]
 
 
 class VoiceIdentityService:
@@ -80,7 +82,7 @@ class VoiceIdentityService:
         """Start a new voice enrollment session for the authenticated user."""
         # Check if user already has voice identity
         existing = await self.get_voice_identity(user.id)
-        if existing and existing.status == VoiceIdentityStatus.ENROLLED:
+        if existing and existing.status == "ENROLLED":
             raise ValueError("Voice identity already enrolled. Use re-enroll to replace.")
 
         # Validate provider
@@ -167,7 +169,7 @@ class VoiceIdentityService:
         # Create or update voice identity profile
         profile = await self.get_voice_identity(user.id)
         if profile:
-            profile.status = VoiceIdentityStatus.ENROLLED
+            profile.status = "ENROLLED"
             provider = session.provider
             model_version = "1.0"
             enrollment_version = profile.enrollment_version + 1
@@ -181,7 +183,7 @@ class VoiceIdentityService:
         else:
             profile = VoiceIdentityProfile(
                 user_id=user.id,
-                status=VoiceIdentityStatus.ENROLLED,
+                status="ENROLLED",
                 provider=session.provider,
                 model_version="1.0",
                 enrollment_version=1,
@@ -216,7 +218,7 @@ class VoiceIdentityService:
     async def verify_speaker(self, user: User, request: VerificationRequest) -> VerificationResponse:
         """Verify speaker against enrolled voice identity."""
         profile = await self.get_voice_identity(user.id)
-        if not profile or profile.status != VoiceIdentityStatus.ENROLLED:
+        if not profile or profile.status != "ENROLLED":
             return VerificationResponse(
                 state=VerificationState.ENROLLMENT_REQUIRED,
                 message="Voice identity not enrolled",

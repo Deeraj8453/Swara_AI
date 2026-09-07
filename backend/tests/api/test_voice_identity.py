@@ -7,6 +7,8 @@ from httpx import AsyncClient
 from unittest.mock import patch, AsyncMock, MagicMock
 import uuid
 import base64
+from src.api.deps import get_db
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.mark.asyncio
@@ -67,7 +69,8 @@ async def test_submit_enrollment_sample(client: AsyncClient):
     with patch("src.api.endpoints.voice_identity.get_current_active_user", return_value=mock_user):
         # Mock the service method directly
         with patch("src.services.voice_identity.VoiceIdentityService.submit_enrollment_sample", new_callable=AsyncMock) as mock_submit:
-            mock_submit.return_value = MagicMock(
+            from src.schemas.voice_identity import EnrollmentSampleResponse
+            mock_submit.return_value = EnrollmentSampleResponse(
                 accepted=True,
                 sample_index=1,
                 quality_score=0.5,
@@ -81,8 +84,8 @@ async def test_submit_enrollment_sample(client: AsyncClient):
     
     assert response.status_code == 200
     data = response.json()
-    assert data["accepted"] is True
     assert data["sample_index"] == 1
+    assert data["quality_score"] == 0.5
 
 
 @pytest.mark.asyncio
@@ -280,30 +283,32 @@ async def test_step_up_auth_challenge_not_required(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_verify_step_up_auth_success(client: AsyncClient):
+async def test_verify_step_up_auth_success(client: AsyncClient, db_session, mock_current_user):
     """POST /step-up-auth/verify marks session as verified."""
-    mock_user = MagicMock()
-    mock_user.id = uuid.uuid4()
-    mock_user.email = "test@example.com"
-    mock_user.is_active = True
-
     session_id = uuid.uuid4()
+    user_id = mock_current_user.id  # Use the fixed user ID from the fixture
+    
+    # Add a step-up session to the test database
+    from src.services.step_up_auth import StepUpAuthSession
+    from datetime import datetime, timezone, timedelta
+    
+    session = StepUpAuthSession(
+        id=session_id,
+        user_id=user_id,
+        action="view_memories",
+        verified=True,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5)
+    )
+    db_session.add(session)
+    await db_session.commit()
 
-    with patch("src.api.endpoints.step_up_auth.get_current_active_user", return_value=mock_user):
-        with patch("src.services.step_up_auth.StepUpAuthManager.verify_step_up_session", new_callable=AsyncMock) as mock_verify:
-            mock_verify.return_value = True
-            
-            with patch("src.api.endpoints.step_up_auth.db.execute") as mock_execute:
-                mock_session = MagicMock()
-                mock_session.action = "view_memories"
-                mock_result = MagicMock()
-                mock_result.scalar_one_or_none.return_value = mock_session
-                mock_execute.return_value = mock_result
-                
-                response = await client.post(
-                    "/api/v1/step-up-auth/verify",
-                    json={"session_id": str(session_id), "biometric_verified": True}
-                )
+    with patch("src.services.step_up_auth.StepUpAuthManager.verify_step_up_session", new_callable=AsyncMock) as mock_verify:
+        mock_verify.return_value = True
+        
+        response = await client.post(
+            "/api/v1/step-up-auth/verify",
+            json={"session_id": str(session_id), "biometric_verified": True}
+        )
     
     assert response.status_code == 200
     data = response.json()

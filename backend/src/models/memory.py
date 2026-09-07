@@ -1,15 +1,15 @@
 import uuid
 from sqlalchemy import Column, String, Boolean, DateTime, Integer, Text, ForeignKey, JSON, Index
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from src.db.base_class import Base
+from src.db.types import GUID
 
 class Memory(Base):
     __tablename__ = "memories" # type: ignore
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    id = Column(GUID, primary_key=True, default=uuid.uuid4, index=True)
+    user_id = Column(GUID, ForeignKey("users.id"), nullable=False, index=True)
     type = Column(String(50), nullable=False, default="SEMANTIC") # WORKING, SEMANTIC, PREFERENCE, TASK, PROFILE, RELATIONSHIP, HEALTH, FINANCIAL
     content = Column(Text, nullable=False)
     summary = Column(Text, nullable=True)
@@ -39,9 +39,9 @@ class Memory(Base):
 class Device(Base):
     __tablename__ = "devices" # type: ignore
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
-    device_id = Column(String(255), nullable=False, index=True) # Client-generated unique device identifier
+    id = Column(GUID, primary_key=True, default=uuid.uuid4, index=True)
+    user_id = Column(GUID, ForeignKey("users.id"), nullable=False, index=True)
+    device_id = Column(String(255), nullable=False, unique=True) # Client-generated unique device identifier
     device_name = Column(String(255), nullable=True) # User-friendly name
     platform = Column(String(50), nullable=True) # android, ios, web
     app_version = Column(String(50), nullable=True)
