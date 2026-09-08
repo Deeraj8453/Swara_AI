@@ -14,6 +14,11 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * TfliteSpeakerEmbeddingProvider.kt
@@ -90,7 +95,7 @@ class TfliteSpeakerEmbeddingProvider(
             )
             inputStream.close()
 
-            val options = org.tensorflow.lite.InterpreterApi.Options()
+            val options = org.tensorflow.lite.Interpreter.Options()
                 .setNumThreads(2)
                 .setUseNNAPI(true)
 
@@ -137,9 +142,7 @@ class TfliteSpeakerEmbeddingProvider(
             // Use actual TFLite model
             runTfliteInference(combined)
         } else {
-            // PLACEHOLDER: deterministic hash-based embedding
-            // REPLACE WITH ACTUAL MODEL INFERENCE WHEN MODEL IS AVAILABLE
-            generatePlaceholderEmbedding(combined)
+            throw IllegalStateException("Speaker embedding model not available. Security policy requires failing closed.")
         }
     }
 
@@ -190,7 +193,7 @@ class TfliteSpeakerEmbeddingProvider(
     }
 
     /** Preprocess raw PCM audio to log-mel spectrogram for model input. */
-    private fun preprocessAudio(audioData: ByteArray): org.tensorflow.lite.TensorBuffer {
+    private fun preprocessAudio(audioData: ByteArray): ByteBuffer {
         // Convert PCM bytes to float samples (-1.0 to 1.0)
         val sampleCount = audioData.size / 2
         val samples = FloatArray(sampleCount)
@@ -200,45 +203,218 @@ class TfliteSpeakerEmbeddingProvider(
             samples[i] = sample / 32768.0f
         }
 
-        // TODO: Implement proper log-mel spectrogram extraction
-        // For now, create a dummy input tensor of expected shape
-        // The actual implementation should compute mel spectrogram using FFT + mel filterbank
-        // Expected input shape for ECAPA-TDNN: [1, num_frames, 80] or [1, 80, num_frames]
-        // depending on model architecture
+        // Compute log-mel spectrogram
+        val melSpectrogram = computeLogMelSpectrogram(samples)
 
-        // Placeholder: return dummy tensor - REPLACE WITH ACTUAL PREPROCESSING
-        val numFrames = maxOf(1, sampleCount / MEL_HOP_LENGTH)
-        val inputShape = intArrayOf(1, numFrames, MEL_NUM_BANDS)
-        val inputTensor = org.tensorflow.lite.TensorBuffer.createFixedSize(inputShape, org.tensorflow.lite.DataType.FLOAT32)
-        val floatBuffer = inputTensor.buffer.asFloatBuffer()
+        // Create input tensor [1, num_frames, 80] - batch, time, mel_bands
+        val numFrames = melSpectrogram.size
+        val inputBuffer = ByteBuffer.allocateDirect(1 * numFrames * MEL_NUM_BANDS * 4).order(ByteOrder.nativeOrder())
+        val floatBuffer = inputBuffer.asFloatBuffer()
 
-        // Fill with dummy data (in production, compute actual mel spectrogram)
-        for (i in 0 until numFrames * MEL_NUM_BANDS) {
-            floatBuffer.put(0f)
+        // Fill with mel spectrogram data
+        for (frame in melSpectrogram) {
+            for (band in frame) {
+                floatBuffer.put(band)
+            }
         }
 
-        Log.w(TAG, "Using dummy mel spectrogram - implement actual preprocessing!")
-        return inputTensor
+        Log.d(TAG, "Computed log-mel spectrogram: ${numFrames} frames x ${MEL_NUM_BANDS} bands")
+        return inputBuffer
     }
 
-    /** Generate deterministic placeholder embedding from audio hash. */
-    private fun generatePlaceholderEmbedding(audioData: ByteArray): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val hash = digest.digest(audioData)
+    /**
+     * Compute log-mel spectrogram from float audio samples.
+     *
+     * Implements the standard preprocessing pipeline for ECAPA-TDNN:
+     * 1. Frame audio into overlapping windows
+     * 2. Apply Hann window
+     * 3. Compute FFT power spectrum
+     * 4. Apply mel filterbank
+     * 5. Take log (with floor for numerical stability)
+     *
+     * @param samples Float audio samples in range [-1.0, 1.0]
+     * @return Array of frames, each containing 80 mel filterbank energies
+     */
+    private fun computeLogMelSpectrogram(samples: FloatArray): Array<FloatArray> {
+        val frameSize = MEL_WIN_LENGTH
+        val hopSize = MEL_HOP_LENGTH
+        val fftSize = MEL_FFT_SIZE
 
-        // Expand to target embedding size (192 floats = 768 bytes)
-        val embedding = ByteArray(MODEL_EMBEDDING_DIM * 4)
-        var pos = 0
-        while (pos < embedding.size) {
-            val remaining = embedding.size - pos
-            val copyLen = minOf(hash.size, remaining)
-            System.arraycopy(hash, 0, embedding, pos, copyLen)
-            pos += copyLen
+        val numFrames = maxOf(1, (samples.size - frameSize) / hopSize + 1)
+        val result = Array<FloatArray>(numFrames) { FloatArray(MEL_NUM_BANDS) }
+
+        // Precompute Hann window
+        val hannWindow = FloatArray(frameSize)
+        for (i in 0 until frameSize) {
+            hannWindow[i] = (0.5 * (1.0 - cos(2.0 * Math.PI * i / (frameSize - 1)))).toFloat()
         }
 
-        Log.d(TAG, "Generated PLACEHOLDER embedding (${embedding.size} bytes) - NOT FOR PRODUCTION")
-        return embedding
+        // Precompute mel filterbank
+        val melFilterbank = computeMelFilterbank(fftSize)
+
+        // Process each frame
+        val fftReal = DoubleArray(fftSize)
+        val fftImag = DoubleArray(fftSize)
+        val powerSpectrum = DoubleArray(fftSize / 2 + 1)
+
+        for (frameIdx in 0 until numFrames) {
+            val start = frameIdx * hopSize
+
+            // Apply window
+            for (i in 0 until frameSize) {
+                val sampleIdx = start + i
+                fftReal[i] = if (sampleIdx < samples.size) {
+                    (samples[sampleIdx] * hannWindow[i]).toDouble()
+                } else {
+                    0.0
+                }
+                fftImag[i] = 0.0
+            }
+
+            // Zero-pad to fftSize
+            for (i in frameSize until fftSize) {
+                fftReal[i] = 0.0
+                fftImag[i] = 0.0
+            }
+
+            // Compute FFT (real-valued, using Cooley-Tukey)
+            computeFFT(fftReal, fftImag)
+
+            // Compute power spectrum
+            for (i in 0 until powerSpectrum.size) {
+                powerSpectrum[i] = fftReal[i] * fftReal[i] + fftImag[i] * fftImag[i]
+            }
+
+            // Apply mel filterbank
+            val melEnergies = FloatArray(MEL_NUM_BANDS)
+            for (m in 0 until MEL_NUM_BANDS) {
+                var sum = 0.0
+                var weightSum = 0.0
+                val filter = melFilterbank[m]
+                for (k in 0 until powerSpectrum.size) {
+                    sum += powerSpectrum[k] * filter[k]
+                    weightSum += filter[k]
+                }
+                melEnergies[m] = if (weightSum > 0) (sum / weightSum).toFloat() else 0f
+            }
+
+            // Log with floor
+            for (m in 0 until MEL_NUM_BANDS) {
+                result[frameIdx][m] = maxOf(melEnergies[m], 1e-10f).let { ln(it) }
+            }
+        }
+
+        return result
     }
+
+    /**
+     * Compute mel filterbank matrix.
+     * Returns array of [num_mel_bands][num_fft_bins] weights.
+     */
+    private fun computeMelFilterbank(fftSize: Int): Array<FloatArray> {
+        val numFftBins = fftSize / 2 + 1
+        val filterbank = Array<FloatArray>(MEL_NUM_BANDS) { FloatArray(numFftBins) }
+
+        // Convert Hz to mel scale
+        val melMin = hzToMel(MEL_FMIN)
+        val melMax = hzToMel(MEL_FMAX)
+
+        // Create mel-spaced filter centers
+        val melPoints = DoubleArray(MEL_NUM_BANDS + 2)
+        for (i in 0..MEL_NUM_BANDS + 1) {
+            melPoints[i] = melMin + (melMax - melMin) * i / (MEL_NUM_BANDS + 1)
+        }
+
+        // Convert back to Hz, then to FFT bin indices
+        val hzPoints = melPoints.map { melToHz(it) }.toDoubleArray()
+        val binPoints = hzPoints.map { (it * fftSize / MODEL_INPUT_SAMPLE_RATE).toInt() }.toIntArray()
+
+        // Build triangular filters
+        for (m in 1..MEL_NUM_BANDS) {
+            val left = binPoints[m - 1]
+            val center = binPoints[m]
+            val right = binPoints[m + 1]
+
+            for (k in left until center) {
+                if (k < numFftBins) {
+                    filterbank[m - 1][k] = ((k - left) / (center - left).toDouble()).toFloat()
+                }
+            }
+            for (k in center until right) {
+                if (k < numFftBins) {
+                    filterbank[m - 1][k] = ((right - k) / (right - center).toDouble()).toFloat()
+                }
+            }
+        }
+
+        return filterbank
+    }
+
+    /** Convert Hz to mel scale. */
+    private fun hzToMel(hz: Double): Double = 2595.0 * log10(1.0 + hz / 700.0)
+
+    /** Convert mel scale to Hz. */
+    private fun melToHz(mel: Double): Double = 700.0 * (10.0.pow(mel / 2595.0) - 1.0)
+
+    /**
+     * In-place Cooley-Tukey FFT (real-valued input).
+     * Assumes input size is power of 2.
+     */
+    private fun computeFFT(real: DoubleArray, imag: DoubleArray) {
+        val n = real.size
+        if (n == 0) return
+
+        // Bit-reversal permutation
+        var j = 0
+        for (i in 1 until n) {
+            var bit = n shr 1
+            while (j and bit != 0) {
+                j = j xor bit
+                bit = bit shr 1
+            }
+            j = j xor bit
+            if (i < j) {
+                val tempReal = real[i]
+                val tempImag = imag[i]
+                real[i] = real[j]
+                imag[i] = imag[j]
+                real[j] = tempReal
+                imag[j] = tempImag
+            }
+        }
+
+        // Cooley-Tukey iterative FFT
+        var len = 2
+        while (len <= n) {
+            val angle = -2.0 * Math.PI / len
+            val wlenReal = cos(angle)
+            val wlenImag = Math.sin(angle)
+            for (i in 0 until n step len) {
+                var wReal = 1.0
+                var wImag = 0.0
+                for (j in 0 until len / 2) {
+                    val uIdx = i + j
+                    val vIdx = i + j + len / 2
+
+                    val uReal = real[uIdx]
+                    val uImag = imag[uIdx]
+                    val vReal = real[vIdx] * wReal - imag[vIdx] * wImag
+                    val vImag = real[vIdx] * wImag + imag[vIdx] * wReal
+
+                    real[uIdx] = uReal + vReal
+                    imag[uIdx] = uImag + vImag
+                    real[vIdx] = uReal - vReal
+                    imag[vIdx] = uImag - vImag
+
+                    val nextWReal = wReal * wlenReal - wImag * wlenImag
+                    wImag = wReal * wlenImag + wImag * wlenReal
+                    wReal = nextWReal
+                }
+            }
+            len = len shl 1
+        }
+    }
+
 
     override fun validateAudioQuality(audioData: ByteArray): AudioQualityMetrics {
         val durationMs = calculateDurationMs(audioData.size)
@@ -303,12 +479,7 @@ class TfliteSpeakerEmbeddingProvider(
             return cosineSimilarityFloat(emb1, emb2)
         }
 
-        // Fallback: byte-level similarity for placeholder embeddings
-        var matches = 0
-        for (i in emb1.indices) {
-            if (emb1[i] == emb2[i]) matches++
-        }
-        return matches.toFloat() / emb1.size
+        throw IllegalStateException("Invalid embedding format. Expected float array format.")
     }
 
     /** Compute cosine similarity between two float embeddings. */
@@ -348,7 +519,7 @@ class TfliteSpeakerEmbeddingProvider(
             System.arraycopy(encrypted, 0, result, iv.size, encrypted.size)
 
             Log.d(TAG, "Encrypted embedding (${embedding.size} -> ${result.size} bytes)")
-            return result
+            result
         } catch (e: Exception) {
             Log.e(TAG, "Encryption failed", e)
             throw RuntimeException("Failed to encrypt embedding", e)
@@ -367,7 +538,7 @@ class TfliteSpeakerEmbeddingProvider(
 
             val decrypted = cipher.doFinal(cipherText)
             Log.d(TAG, "Decrypted embedding (${encryptedData.size} -> ${decrypted.size} bytes)")
-            return decrypted
+            decrypted
         } catch (e: Exception) {
             Log.e(TAG, "Decryption failed", e)
             throw RuntimeException("Failed to decrypt embedding", e)

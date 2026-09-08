@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class MemoryUiState(
@@ -37,8 +39,8 @@ sealed interface MemoryAction {
     data class FilterByStatus(val status: String?) : MemoryAction
     data class FilterBySensitivity(val sensitivity: String?) : MemoryAction
     data class ToggleShowDeleted(val show: Boolean) : MemoryAction
-    data class Refresh : MemoryAction
-    data class LoadStats : MemoryAction
+    object Refresh : MemoryAction
+    object LoadStats : MemoryAction
 }
 
 class MemoryViewModel(
@@ -55,11 +57,11 @@ class MemoryViewModel(
     ) { memories, query ->
         if (query.isBlank()) memories
         else memories.filter { it.content.lowercase().contains(query.lowercase()) }
-    }.distinctUntilChanged()
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
 
     val availableTypes: StateFlow<List<String>> = uiState.map { state ->
         state.memories.map { it.type }.distinct().sorted()
-    }.distinctUntilChanged()
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         loadMemories()
@@ -172,7 +174,7 @@ class MemoryViewModel(
             )
             result.onSuccess { memory ->
                 _uiState.update { state ->
-                    state.copy(memories = memory + state.memories, totalCount = state.totalCount + 1)
+                    state.copy(memories = listOf(memory) + state.memories, totalCount = state.totalCount + 1)
                 }
             }.onFailure { e ->
                 _uiState.update { it.copy(error = "Failed to create memory: ${e.message}") }
@@ -232,7 +234,7 @@ class MemoryViewModel(
             val result = memoryRepository.restoreMemory(id)
             result.onSuccess { memory ->
                 _uiState.update { state ->
-                    state.copy(memories = memory + state.memories.filter { it.id != id }, totalCount = state.totalCount + 1)
+                    state.copy(memories = listOf(memory) + state.memories.filter { it.id != id }, totalCount = state.totalCount + 1)
                 }
             }.onFailure { e ->
                 _uiState.update { it.copy(error = "Failed to restore memory: ${e.message}") }

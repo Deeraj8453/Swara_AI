@@ -34,6 +34,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -171,13 +174,13 @@ class SyncRepositoryImpl(
     private val cancelToken = AtomicBoolean(false)
 
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle())
-    override val syncState: kotlinx.coroutines.flow.StateFlow<SyncState> = _syncState.asStateFlow()
+    val syncState: kotlinx.coroutines.flow.StateFlow<SyncState> = _syncState.asStateFlow()
 
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus())
     override fun getSyncStatus(): kotlinx.coroutines.flow.StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
     private val connectivityMonitor = ConnectivityMonitor(context)
-    private val connectivityJob = Job()
+    private var connectivityJob: Job? = null
 
     // ─── Initialization ────────────────────────────────────────────────────
 
@@ -251,30 +254,30 @@ class SyncRepositoryImpl(
     }
 
     private suspend fun checkAuthAndUser(): Boolean {
-        return getCurrentUserId() != null && await tokenStore.hasTokens()
+        return getCurrentUserId() != null && tokenStore.hasTokens()
     }
 
     // ─── Core Sync Logic ──────────────────────────────────────────────────
 
-    override fun sync(): kotlinx.coroutines.flow.Flow<SyncState> = flow {
+    override fun sync(): kotlinx.coroutines.flow.Flow<SyncState> {
         scope.launch {
             if (isSyncing.getAndSet(true)) {
-                emit(SyncState.Queued(syncQueueDao.countPending(getCurrentUserId() ?: 0)))
+                _syncState.value = SyncState.Queued(syncQueueDao.countPending(getCurrentUserId() ?: 0))
                 return@launch
             }
 
-            if (!await checkAuthAndUser()) {
+            if (!checkAuthAndUser()) {
                 isSyncing.set(false)
-                emit(SyncState.Error("Not authenticated", false))
+                _syncState.value = SyncState.Error("Not authenticated", false)
                 return@launch
             }
 
             val userId = getCurrentUserId() ?: return@launch
             val userEmail = getCurrentUserEmail() ?: return@launch
 
-            if (connectivityMonitor._connectivityState.value != ConnectivityState.Online) {
+            if (connectivityMonitor.connectivityState.value != ConnectivityState.Online) {
                 isSyncing.set(false)
-                emit(SyncState.WaitingForNetwork())
+                _syncState.value = SyncState.WaitingForNetwork()
                 return@launch
             }
 
@@ -282,35 +285,36 @@ class SyncRepositoryImpl(
 
             try {
                 // Process pending local operations
-                emit(SyncState.Queued(syncQueueDao.countPending(userId)))
-                await processPendingOperations(userId, userEmail)
+                _syncState.value = SyncState.Queued(syncQueueDao.countPending(userId))
+                processPendingOperations(userId, userEmail)
 
                 if (cancelToken.get()) {
-                    emit(SyncState.Paused("Cancelled"))
+                    _syncState.value = SyncState.Paused("Cancelled")
                     return@launch
                 }
 
                 // Pull remote changes
-                emit(SyncState.Syncing(0.5f, "Pulling remote changes..."))
-                await pullRemoteChanges(userId, userEmail)
+                _syncState.value = SyncState.Syncing(0.5f, "Pulling remote changes...")
+                pullRemoteChanges(userId, userEmail)
 
                 if (cancelToken.get()) {
-                    emit(SyncState.Paused("Cancelled"))
+                    _syncState.value = SyncState.Paused("Cancelled")
                     return@launch
                 }
 
                 // Cleanup completed operations
-                await cleanupCompletedOperations(userId)
+                cleanupCompletedOperations(userId)
 
                 // Update last sync time
                 val now = System.currentTimeMillis()
-                emit(SyncState.Success(syncedCount = 0, timestamp = now))
+                _syncState.value = SyncState.Success(syncedCount = 0, timestamp = now)
             } catch (e: Exception) {
-                emit(SyncState.Error(e.message ?: "Sync failed", true))
+                _syncState.value = SyncState.Error(e.message ?: "Sync failed", true)
             } finally {
                 isSyncing.set(false)
             }
-        }.asFlow()
+        }
+        return _syncState.asStateFlow()
     }
 
     private suspend fun processPendingOperations(userId: Long, userEmail: String) {
@@ -320,19 +324,19 @@ class SyncRepositoryImpl(
             if (cancelToken.get()) break
 
             syncQueueDao.markInProgress(op.id, System.currentTimeMillis())
-            emit(SyncState.Syncing(0.1f, "Processing ${op.operationType}..."))
+            _syncState.value = SyncState.Syncing(0.1f, "Processing ${op.operationType}...")
 
             val success = try {
                 when (op.operationType) {
-                    SyncOperationType.CREATE_MEMORY -> await executeCreateMemory(op, userEmail)
-                    SyncOperationType.UPDATE_MEMORY -> await executeUpdateMemory(op, userEmail)
-                    SyncOperationType.DELETE_MEMORY -> await executeDeleteMemory(op, userEmail)
-                    SyncOperationType.RESTORE_MEMORY -> await executeRestoreMemory(op, userEmail)
-                    SyncOperationType.HARD_DELETE_MEMORY -> await executeHardDeleteMemory(op, userEmail)
-                    SyncOperationType.REGISTER_DEVICE -> await executeRegisterDevice(op, userEmail)
-                    SyncOperationType.UPDATE_DEVICE -> await executeUpdateDevice(op, userEmail)
-                    SyncOperationType.REVOKE_DEVICE -> await executeRevokeDevice(op, userEmail)
-                    SyncOperationType.REVOKE_OTHERS -> await executeRevokeOthers(op, userEmail)
+                    SyncOperationType.CREATE_MEMORY -> executeCreateMemory(op, userEmail)
+                    SyncOperationType.UPDATE_MEMORY -> executeUpdateMemory(op, userEmail)
+                    SyncOperationType.DELETE_MEMORY -> executeDeleteMemory(op, userEmail)
+                    SyncOperationType.RESTORE_MEMORY -> executeRestoreMemory(op, userEmail)
+                    SyncOperationType.HARD_DELETE_MEMORY -> executeHardDeleteMemory(op, userEmail)
+                    SyncOperationType.REGISTER_DEVICE -> executeRegisterDevice(op, userEmail)
+                    SyncOperationType.UPDATE_DEVICE -> executeUpdateDevice(op, userEmail)
+                    SyncOperationType.REVOKE_DEVICE -> executeRevokeDevice(op, userEmail)
+                    SyncOperationType.REVOKE_OTHERS -> executeRevokeOthers(op, userEmail)
                     else -> false
                 }
             } catch (e: Exception) {
@@ -342,7 +346,7 @@ class SyncRepositoryImpl(
             if (success) {
                 syncQueueDao.markCompleted(op.id, System.currentTimeMillis(), op.serverResponse)
                 // Update local entity sync status
-                await markEntitySynced(op)
+                markEntitySynced(op)
             } else {
                 val retryCount = op.retryCount + 1
                 val nextRetry = System.currentTimeMillis() + calculateBackoff(retryCount)
@@ -351,9 +355,15 @@ class SyncRepositoryImpl(
                 } else {
                     syncQueueDao.markFailed(op.id, System.currentTimeMillis(), "Retry $retryCount", nextRetry)
                 }
-                emit(SyncState.Retrying(retryCount, op.maxRetries, nextRetry))
+                _syncState.value = SyncState.Retrying(retryCount, op.maxRetries, nextRetry)
             }
         }
+    }
+
+    private fun calculateBackoff(retryCount: Int): Long {
+        val base = 1000L
+        val max = 60000L
+        return minOf(base * (1L shl retryCount), max)
     }
 
     private suspend fun executeCreateMemory(op: SyncQueueEntity, userEmail: String): Boolean {
@@ -368,7 +378,7 @@ class SyncRepositoryImpl(
             payload.optString("summary")?.let { put("summary", it) }
         }
 
-        val response = await authenticatedRequest("POST", "/api/v1/memories", requestBody, userEmail)
+        val response = authenticatedRequest("POST", "/api/v1/memories", requestBody, userEmail)
         response?.let { json ->
             val serverId = json.optString("id")
             val serverVersion = json.optInt("version", 1)
@@ -393,7 +403,7 @@ class SyncRepositoryImpl(
         }
 
         val serverId = op.serverId ?: return false
-        val response = await authenticatedRequest("PATCH", "/api/v1/memories/$serverId", requestBody, userEmail)
+        val response = authenticatedRequest("PATCH", "/api/v1/memories/$serverId", requestBody, userEmail)
         response?.let { json ->
             val newVersion = json.optInt("version", -1)
             if (newVersion > 0) {
@@ -417,13 +427,13 @@ class SyncRepositoryImpl(
         val serverId = op.serverId ?: return false
         val hardDelete = JSONObject(op.payload).optBoolean("hardDelete", false)
         val endpoint = "/api/v1/memories/$serverId?hard_delete=$hardDelete"
-        val response = await authenticatedRequest("DELETE", endpoint, null, userEmail)
+        val response = authenticatedRequest("DELETE", endpoint, null, userEmail)
         return response != null
     }
 
     private suspend fun executeRestoreMemory(op: SyncQueueEntity, userEmail: String): Boolean {
         val serverId = op.serverId ?: return false
-        val response = await authenticatedRequest("POST", "/api/v1/memories/$serverId/restore", null, userEmail)
+        val response = authenticatedRequest("POST", "/api/v1/memories/$serverId/restore", null, userEmail)
         return response != null
     }
 
@@ -441,7 +451,7 @@ class SyncRepositoryImpl(
             payload.optString("osVersion")?.let { put("os_version", it) }
         }
 
-        val response = await authenticatedRequest("POST", "/api/v1/devices/register", requestBody, userEmail)
+        val response = authenticatedRequest("POST", "/api/v1/devices/register", requestBody, userEmail)
         response?.let { json ->
             val serverId = json.optString("id")
             if (serverId.isNotEmpty()) {
@@ -461,19 +471,19 @@ class SyncRepositoryImpl(
         }
 
         val serverId = op.serverId ?: return false
-        val response = await authenticatedRequest("PATCH", "/api/v1/devices/$serverId", requestBody, userEmail)
+        val response = authenticatedRequest("PATCH", "/api/v1/devices/$serverId", requestBody, userEmail)
         return response != null
     }
 
     private suspend fun executeRevokeDevice(op: SyncQueueEntity, userEmail: String): Boolean {
         val serverId = op.serverId ?: return false
-        val response = await authenticatedRequest("POST", "/api/v1/devices/$serverId/revoke", null, userEmail)
+        val response = authenticatedRequest("POST", "/api/v1/devices/$serverId/revoke", null, userEmail)
         return response != null
     }
 
     private suspend fun executeRevokeOthers(op: SyncQueueEntity, userEmail: String): Boolean {
         val currentDeviceId = JSONObject(op.payload).optString("currentDeviceId") ?: return false
-        val response = await authenticatedRequest("POST", "/api/v1/devices/revoke-others?current_device_id=$currentDeviceId", null, userEmail)
+        val response = authenticatedRequest("POST", "/api/v1/devices/revoke-others?current_device_id=$currentDeviceId", null, userEmail)
         return response != null
     }
 
@@ -492,6 +502,7 @@ class SyncRepositoryImpl(
                     deviceDao.markSynced(op.entityId, getCurrentUserId() ?: 0, op.serverId!!, System.currentTimeMillis())
                 }
             }
+            else -> {}
         }
     }
 
@@ -513,7 +524,7 @@ class SyncRepositoryImpl(
                         updateLocalFromServer(localMem, mem)
                     } else {
                         // Conflict detected
-                        emit(SyncState.Conflict("memory", mem.id, localMem.version, mem.version))
+                        _syncState.value = SyncState.Conflict("memory", mem.id, localMem.version, mem.version)
                     }
                 }
             }
@@ -530,16 +541,18 @@ class SyncRepositoryImpl(
                     deviceDao.insert(entity)
                 } else if (localDev.syncStatus == 0) {
                     // Update local from server
-                    localDev.deviceName = dev.deviceName
-                    localDev.platform = dev.platform
-                    localDev.appVersion = dev.appVersion
-                    localDev.osVersion = dev.osVersion
-                    localDev.isTrusted = dev.isTrusted
-                    localDev.isRevoked = dev.isRevoked
-                    localDev.lastSeenAt = parseTimestamp(dev.lastSeenAt)
-                    localDev.revokedAt = parseTimestamp(dev.revokedAt)
-                    localDev.isCurrent = dev.isCurrent
-                    deviceDao.update(localDev)
+                    val updatedDev = localDev.copy(
+                        deviceName = dev.deviceName,
+                        platform = dev.platform,
+                        appVersion = dev.appVersion,
+                        osVersion = dev.osVersion,
+                        isTrusted = dev.isTrusted,
+                        isRevoked = dev.isRevoked,
+                        lastSeenAt = parseTimestamp(dev.lastSeenAt),
+                        revokedAt = parseTimestamp(dev.revokedAt),
+                        isCurrent = dev.isCurrent
+                    )
+                    deviceDao.update(updatedDev)
                 }
             }
         }
@@ -558,10 +571,11 @@ class SyncRepositoryImpl(
         body: JSONObject?,
         userEmail: String
     ): JSONObject? = withContext(Dispatchers.IO) {
-        val token = await tokenStore.getAccessToken() ?: return@withContext null
+        val token = tokenStore.getAccessToken() ?: return@withContext null
+        val okHttpBody = body?.toString()?.toRequestBody("application/json".toMediaType()) ?: "".toRequestBody("application/json".toMediaType())
         val requestBuilder = Request.Builder()
             .url("$baseUrl$endpoint")
-            .method(method, body?.toString()?.toRequestBody("application/json".toMediaType()) ?: RequestBody.create("", "application/json".toMediaType()))
+            .method(method, okHttpBody)
             .addHeader("Authorization", "Bearer $token")
             .addHeader("Content-Type", "application/json")
 
@@ -606,22 +620,24 @@ class SyncRepositoryImpl(
         )
     }
 
-    private fun updateLocalFromServer(local: MemoryEntity, server: Memory) {
-        local.content = server.content
-        local.summary = server.summary ?: ""
-        local.importanceScore = server.importanceScore
-        local.confidence = server.confidence.toDouble()
-        local.keywords = Json.encodeToString(server.keywords)
-        local.status = MemoryStatus.valueOf(server.status)
-        local.version = server.version
-        local.expiresAt = server.expiresAt?.let { parseTimestamp(it) } ?: 0
-        local.lastAccessedAt = server.lastAccessedAt?.let { parseTimestamp(it) } ?: 0
-        local.accessCount = server.accessCount
-        local.isDeleted = server.status == "DELETED"
-        local.updatedAt = server.updatedAt?.let { parseTimestamp(it) } ?: System.currentTimeMillis()
-        local.serverVersion = server.version
-        local.syncStatus = 0
-        memoryDao.update(local)
+    private suspend fun updateLocalFromServer(local: MemoryEntity, server: Memory) {
+        val updatedLocal = local.copy(
+            content = server.content,
+            summary = server.summary ?: "",
+            importanceScore = server.importanceScore,
+            confidence = server.confidence.toDouble(),
+            keywords = Json.encodeToString(server.keywords),
+            status = MemoryStatus.valueOf(server.status),
+            version = server.version,
+            expiresAt = server.expiresAt?.let { parseTimestamp(it) } ?: 0,
+            lastAccessedAt = server.lastAccessedAt?.let { parseTimestamp(it) } ?: 0,
+            accessCount = server.accessCount,
+            isDeleted = server.status == "DELETED",
+            updatedAt = server.updatedAt?.let { parseTimestamp(it) } ?: System.currentTimeMillis(),
+            serverVersion = server.version,
+            syncStatus = 0
+        )
+        memoryDao.update(updatedLocal)
     }
 
     private fun deviceToEntity(dev: Device, userId: Long): DeviceEntity {
@@ -731,8 +747,8 @@ class SyncRepositoryImpl(
     // ─── Cleanup ────────────────────────────────────────────────────────
 
     fun shutdown() {
-        scope.cancel()
-        connectivityJob.cancel()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        connectivityJob?.cancel()
         connectivityMonitor.stop()
         SyncWorker.cancelPeriodicSync()
     }

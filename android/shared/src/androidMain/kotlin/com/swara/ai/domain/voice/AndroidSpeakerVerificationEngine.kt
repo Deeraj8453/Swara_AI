@@ -135,7 +135,7 @@ class AndroidSpeakerVerificationEngine(
             }
         }
 
-        return embeddingProvider.generateEmbedding(processedSamples)
+        embeddingProvider.generateEmbedding(processedSamples)
     }
 
     override fun validateAudioQuality(audioData: ByteArray): AudioQualityMetrics {

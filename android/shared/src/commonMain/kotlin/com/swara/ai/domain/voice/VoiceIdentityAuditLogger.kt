@@ -1,6 +1,7 @@
 package com.swara.ai.domain.voice
 
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 
 /**
  * VoiceIdentityAuditLogger.kt
@@ -48,13 +49,14 @@ interface VoiceIdentityAuditLogger {
 
 // ─── Audit Event Base ─────────────────────────────────────────────────────────
 
-sealed interface AuditEvent {
+interface AuditEvent {
     val timestamp: Long
     val userId: String
     val deviceId: String
-    val eventType: String
+    val eventTypeString: String
 }
 
+@Serializable
 data class EnrollmentAuditEvent(
     override val timestamp: Long = System.currentTimeMillis(),
     override val userId: String,
@@ -80,6 +82,7 @@ enum class EnrollmentEventType {
     RE_ENROLLMENT_STARTED
 }
 
+@Serializable
 data class VerificationAuditEvent(
     override val timestamp: Long = System.currentTimeMillis(),
     override val userId: String,
@@ -105,6 +108,7 @@ enum class VerificationEventType {
     ENROLLMENT_REQUIRED
 }
 
+@Serializable
 data class StepUpAuthAuditEvent(
     override val timestamp: Long = System.currentTimeMillis(),
     override val userId: String,
@@ -127,6 +131,7 @@ enum class StepUpAuthEventType {
     TIMEOUT
 }
 
+@Serializable
 data class SessionAuditEvent(
     override val timestamp: Long = System.currentTimeMillis(),
     override val userId: String,
@@ -147,6 +152,7 @@ enum class SessionEventType {
     REVERIFICATION_REQUIRED
 }
 
+@Serializable
 data class AntiSpoofingAuditEvent(
     override val timestamp: Long = System.currentTimeMillis(),
     override val userId: String,
@@ -169,6 +175,7 @@ enum class AntiSpoofingEventType {
     ERROR
 }
 
+@Serializable
 data class ConfigChangeAuditEvent(
     override val timestamp: Long = System.currentTimeMillis(),
     override val userId: String,

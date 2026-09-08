@@ -12,7 +12,7 @@ import android.util.Log
  *
  * Listens for device lock/screen off events to invalidate verification sessions.
  */
-actual class AndroidDeviceLockListener(
+actual class AndroidDeviceLockListener actual constructor(
     private val context: Context
 ) : DeviceLockListener {
 

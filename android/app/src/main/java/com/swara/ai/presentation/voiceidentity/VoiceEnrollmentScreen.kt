@@ -13,14 +13,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
+import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel.EnrollmentProgress
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavController
+import androidx.navigation.NavController
 import com.swara.ai.domain.voice.*
-import com.swara.ai.presentation.util.ModifierExt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,124 +62,65 @@ fun VoiceEnrollmentScreen(
     var visualizerJob by remember { mutableStateOf<Job?>(null) }
 
     // Audio configuration matching backend requirements
-    private val SAMPLE_RATE = 16000
-    private val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
-    private val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
-
-    // Handle enrollment progress updates
-    LaunchedEffect(enrollmentProgress) {
-        when (enrollmentProgress) {
-            is EnrollmentProgress.Completed -> {
-                // Navigate to success screen after brief delay
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    navController.navigate("voice_identity_success") {
-                        popUpTo("voice_enrollment") { inclusive = true }
-                    }
-                }, 1500)
-            }
-            is EnrollmentProgress.Failed -> {
-                // Show error, stay on screen
-            }
-        }
-    }
-
-    // Cleanup on leave
-    DisposableEffect(Unit) {
-        onDispose {
-            stopRecording()
-            visualizerJob?.cancel()
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Header
-        Text(
-            text = "Voice Identity Enrollment",
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "We'll record a few short samples of your voice to create your unique voice profile.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Progress indicator
-        when (enrollmentProgress) {
-            is EnrollmentProgress.Idle -> {
-                EnrollmentStartCard(onStart = { viewModel.startEnrollment() })
-            }
-            is EnrollmentProgress.InProgress -> {
-                EnrollmentProgressCard(
-                    progress = enrollmentProgress,
-                    isRecording = isRecording,
-                    audioAmplitude = audioAmplitude,
-                    onRecordClick = { startRecording() },
-                    onStopClick = { stopAndSubmit() },
-                    onCancelClick = { viewModel.cancelEnrollment() }
-                )
-            }
-            is EnrollmentProgress.Completed -> {
-                EnrollmentSuccessCard(status = enrollmentProgress.status)
-            }
-            is EnrollmentProgress.Failed -> {
-                EnrollmentErrorCard(
-                    message = enrollmentProgress.message,
-                    onRetry = { viewModel.startEnrollment() }
-                )
-            }
-            is EnrollmentProgress.Cancelled -> {
-                EnrollmentStartCard(onStart = { viewModel.startEnrollment() })
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Privacy notice
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Info,
-                        contentDescription = "Info",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(crossAxisSize = androidx.compose.ui.layout.CrossAxisSize.Fill) {
-                        Text("Privacy Notice", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "• Voice samples are processed to create a mathematical embedding\n" +
-                                   "• Raw audio is NOT stored permanently\n" +
-                                   "• Embeddings are encrypted on-device and in transit\n" +
-                                   "• You can delete your voice identity at any time\n" +
-                                   "• This feature is entirely optional",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
-    }
+    val SAMPLE_RATE = 16000
+    val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
+    val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 
     // ─── Recording Functions ────────────────────────────────────────────────
 
-    private fun startRecording() {
+    fun startVisualizer(recorder: AudioRecord) {
+        visualizerJob = recordingScope.launch(Dispatchers.Main) {
+            val buffer = ShortArray(160) // 10ms at 16kHz
+            while (isRecording) {
+                try {
+                    val read = recorder.read(buffer, 0, buffer.size)
+                    if (read > 0) {
+                        // Calculate RMS for visualizer
+                        var sumSquares = 0L
+                        for (i in 0 until read) {
+                            val sample = buffer[i].toLong()
+                            sumSquares += sample * sample
+                        }
+                        val rms = Math.sqrt(sumSquares.toDouble() / read)
+                        // Normalize (rough approximation)
+                        audioAmplitude = (rms / 5000.0).coerceIn(0.0, 1.0).toFloat()
+                    }
+                } catch (e: Exception) {
+                    // Ignore
+                }
+                kotlinx.coroutines.delay(50)
+            }
+            audioAmplitude = 0f
+        }
+    }
+
+    // Capture audio data in background
+    fun captureAudioData() {
+        recordingScope.launch(Dispatchers.IO) {
+            val recorder = audioRecord ?: return@launch
+            val buffer = ByteArray(SAMPLE_RATE * 2 * 10) // 10 seconds max
+            var totalRead = 0
+
+            while (isRecording && totalRead < buffer.size) {
+                val remaining = buffer.size - totalRead
+                val read = recorder.read(buffer, totalRead, remaining.coerceAtMost(4096))
+                if (read > 0) {
+                    totalRead += read
+                } else if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
+                    Log.e("VoiceEnrollment", "AudioRecord read error: $read")
+                    break
+                }
+            }
+
+            if (totalRead > 0) {
+                recordedAudio = buffer.copyOf(totalRead)
+            }
+        }
+    }
+
+
+
+fun startRecording() {
         if (isRecording) return
 
         recordingScope.launch(Dispatchers.IO) {
@@ -209,7 +159,7 @@ fun VoiceEnrollmentScreen(
         }
     }
 
-    private fun stopAndSubmit() {
+    fun stopAndSubmit() {
         if (!isRecording) return
 
         recordingScope.launch(Dispatchers.IO) {
@@ -242,7 +192,7 @@ fun VoiceEnrollmentScreen(
         }
     }
 
-    private fun stopRecording() {
+    fun stopRecording() {
         if (isRecording) {
             recordingScope.launch(Dispatchers.IO) {
                 try {
@@ -262,55 +212,117 @@ fun VoiceEnrollmentScreen(
         }
     }
 
-    private fun startVisualizer(recorder: AudioRecord) {
-        visualizerJob = recordingScope.launch(Dispatchers.Main) {
-            val buffer = ShortArray(160) // 10ms at 16kHz
-            while (isRecording) {
-                try {
-                    val read = recorder.read(buffer, 0, buffer.size)
-                    if (read > 0) {
-                        // Calculate RMS for visualizer
-                        var sumSquares = 0L
-                        for (i in 0 until read) {
-                            val sample = buffer[i].toLong()
-                            sumSquares += sample * sample
-                        }
-                        val rms = Math.sqrt(sumSquares.toDouble() / read)
-                        // Normalize (rough approximation)
-                        audioAmplitude = (rms / 5000.0).coerceIn(0.0, 1.0).toFloat()
+        // Handle enrollment progress updates
+    LaunchedEffect(enrollmentProgress) {
+        when (val currentProgress = enrollmentProgress) {
+            is EnrollmentProgress.Completed -> {
+                // Navigate to success screen after brief delay
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    navController.navigate("voice_identity_success")
+                }, 1500)
+            }
+            is EnrollmentProgress.Failed -> {
+                // Show error, stay on screen
+            }
+            else -> {}
+        }
+    }
+
+    // Cleanup on leave
+    DisposableEffect(Unit) {
+        onDispose {
+            stopRecording()
+            visualizerJob?.cancel()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Header
+        Text(
+            text = "Voice Identity Enrollment",
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "We'll record a few short samples of your voice to create your unique voice profile.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Progress indicator
+        when (val currentProgress = enrollmentProgress) {
+            is EnrollmentProgress.Idle -> {
+                EnrollmentStartCard(onStart = { recordingScope.launch { viewModel.startEnrollment() } })
+            }
+            is EnrollmentProgress.InProgress -> {
+                EnrollmentProgressCard(
+                    progress = currentProgress,
+                    isRecording = isRecording,
+                    audioAmplitude = audioAmplitude,
+                    onRecordClick = { startRecording() },
+                    onStopClick = { stopAndSubmit() },
+                    onCancelClick = { recordingScope.launch { viewModel.cancelEnrollment() } }
+                )
+            }
+            is EnrollmentProgress.Completed -> {
+                EnrollmentSuccessCard(status = currentProgress.status)
+            }
+            is EnrollmentProgress.Failed -> {
+                EnrollmentErrorCard(
+                    message = currentProgress.message,
+                    onRetry = { recordingScope.launch { viewModel.startEnrollment() } }
+                )
+            }
+            is EnrollmentProgress.Cancelled -> {
+                EnrollmentStartCard(onStart = { recordingScope.launch { viewModel.startEnrollment() } })
+            }
+            else -> {}
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Privacy notice
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = "Info",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text("Privacy Notice", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "• Voice samples are processed to create a mathematical embedding\n" +
+                                   "• Raw audio is NOT stored permanently\n" +
+                                   "• Embeddings are encrypted on-device and in transit\n" +
+                                   "• You can delete your voice identity at any time\n" +
+                                   "• This feature is entirely optional",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                } catch (e: Exception) {
-                    // Ignore
                 }
-                kotlinx.coroutines.delay(50)
             }
-            audioAmplitude = 0f
         }
     }
 
-    // Capture audio data in background
-    private fun captureAudioData() {
-        recordingScope.launch(Dispatchers.IO) {
-            val recorder = audioRecord ?: return@launch
-            val buffer = ByteArray(SAMPLE_RATE * 2 * 10) // 10 seconds max
-            var totalRead = 0
-
-            while (isRecording && totalRead < buffer.size) {
-                val remaining = buffer.size - totalRead
-                val read = recorder.read(buffer, totalRead, remaining.coerceAtMost(4096))
-                if (read > 0) {
-                    totalRead += read
-                } else if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
-                    Log.e("VoiceEnrollment", "AudioRecord read error: $read")
-                    break
-                }
-            }
-
-            if (totalRead > 0) {
-                recordedAudio = buffer.copyOf(totalRead)
-            }
-        }
-    }
 }
 
 // ─── Sub-Composables ────────────────────────────────────────────────────────
@@ -320,7 +332,7 @@ fun EnrollmentStartCard(onStart: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Mic,
+                imageVector = Icons.Filled.PlayArrow,
                 contentDescription = "Microphone",
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.primary
@@ -370,7 +382,7 @@ fun EnrollmentProgressCard(
             }
             Spacer(modifier = Modifier.height(16.dp))
             LinearProgressIndicator(
-                progress = progress.samplesCollected.toFloat() / progress.samplesRequired,
+                progress = { progress.samplesCollected.toFloat() / progress.samplesRequired },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(24.dp))
@@ -398,7 +410,7 @@ fun EnrollmentProgressCard(
                             modifier = Modifier
                                 .width((100.dp * audioAmplitude).coerceAtLeast(20.dp))
                                 .height(8.dp)
-                                .background(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.CornerRadius(4.dp))
+                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -412,7 +424,8 @@ fun EnrollmentProgressCard(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Quality indicator
-            progress.currentQuality?.let { quality ->
+            val quality = progress.currentQuality
+            if (quality != null) {
                 QualityIndicator(quality = quality)
                 Spacer(modifier = Modifier.height(16.dp))
             }
@@ -489,7 +502,7 @@ fun EnrollmentSuccessCard(status: VoiceIdentityStatus.Enrolled) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.CheckCircle,
+                imageVector = Icons.Filled.Check,
                 contentDescription = "Success",
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.tertiary
@@ -525,7 +538,7 @@ fun EnrollmentErrorCard(message: String, onRetry: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Error,
+                imageVector = Icons.Filled.Warning,
                 contentDescription = "Error",
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.error

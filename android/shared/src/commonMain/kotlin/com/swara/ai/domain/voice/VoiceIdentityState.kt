@@ -79,12 +79,3 @@ data class SampleResult(
     val qualityScore: Float?,
     val message: String
 )
-
-// ─── Audio Quality Metrics ───────────────────────────────────────────────────
-
-data class AudioQualityMetrics(
-    val durationMs: Long,
-    val rms: Float,
-    val isValid: Boolean,
-    val errorMessage: String?
-)

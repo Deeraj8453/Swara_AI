@@ -103,8 +103,12 @@ class VoiceEmbeddingProvider(private val context: Context) {
             isValid = false
             errorMessage = "Audio too loud/clipping: RMS=$rms (maximum $maxRms)"
         }
-
-        return AudioQualityMetrics(durationMs, rms, isValid, errorMessage)
+        return AudioQualityMetrics(
+            durationMs = durationMs,
+            rms = rms,
+            isValid = isValid,
+            errorMessage = errorMessage
+        )
     }
 
     /**

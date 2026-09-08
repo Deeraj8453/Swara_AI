@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import kotlinx.serialization.encodeToString
+import kotlinx.coroutines.flow.first
+import org.json.JSONObject
 
 /**
  * LocalMemoryRepository - Local-first implementation of MemoryRepository.
@@ -31,11 +34,11 @@ class LocalMemoryRepository(
     private suspend fun getUserId(): Long? = userStore.getUserId()
 
     override suspend fun getMemories(
-        limit: Int = 100,
-        page: Int = 1,
-        type: String? = null,
-        status: String? = null,
-        sensitivity: String? = null
+        limit: Int,
+        page: Int,
+        type: String?,
+        status: String?,
+        sensitivity: String?
     ): Result<MemorySearchResult> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         val offset = (page - 1) * limit
@@ -71,9 +74,9 @@ class LocalMemoryRepository(
 
     override suspend fun searchMemories(
         query: String,
-        limit: Int = 10,
-        type: String? = null,
-        sensitivity: String? = null
+        limit: Int,
+        type: String?,
+        sensitivity: String?
     ): Result<List<Memory>> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         val results = memoryDao.search(userId, query)
@@ -84,13 +87,13 @@ class LocalMemoryRepository(
 
     override suspend fun createMemory(
         content: String,
-        type: String = "SEMANTIC",
-        sensitivity: String = "NORMAL",
-        source: String = "USER_STATED",
-        importanceScore: Int = 5,
-        confidence: Float = 1.0f,
-        keywords: List<String> = emptyList(),
-        expiresAt: String? = null
+        type: String,
+        sensitivity: String,
+        source: String,
+        importanceScore: Int,
+        confidence: Float,
+        keywords: List<String>,
+        expiresAt: String?
     ): Result<Memory> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         val now = System.currentTimeMillis()
@@ -155,12 +158,12 @@ class LocalMemoryRepository(
 
     override suspend fun updateMemory(
         id: String,
-        content: String? = null,
-        summary: String? = null,
-        importanceScore: Int? = null,
-        confidence: Float? = null,
-        keywords: List<String>? = null,
-        expiresAt: String? = null,
+        content: String?,
+        summary: String?,
+        importanceScore: Int?,
+        confidence: Float?,
+        keywords: List<String>?,
+        expiresAt: String?,
         version: Int
     ): Result<Memory> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
@@ -225,7 +228,7 @@ class LocalMemoryRepository(
         Result.success(entityToMemory(updated))
     }
 
-    override suspend fun deleteMemory(id: String, hardDelete: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun deleteMemory(id: String, hardDelete: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         val existing = memoryDao.findByServerId(userId, id)
             ?: return@withContext Result.failure(Exception("Memory not found"))
@@ -244,9 +247,9 @@ class LocalMemoryRepository(
             operationType = if (hardDelete) SyncOperationType.HARD_DELETE_MEMORY else SyncOperationType.DELETE_MEMORY,
             entityId = existing.id,
             serverId = existing.serverId,
-            payload = kotlinx.serialization.json.Json.encodeToString(
-                mapOf("hardDelete" to hardDelete)
-            ),
+            payload = JSONObject().apply {
+                put("hardDelete", hardDelete)
+            }.toString(),
             idempotencyKey = "${if (hardDelete) "hard_delete" else "delete"}_memory_${existing.serverId}"
         )
         syncQueueDao.insert(op)
@@ -293,7 +296,7 @@ class LocalMemoryRepository(
         Result.success(entityToMemory(updated))
     }
 
-    override suspend fun deleteAllMemories(hardDelete: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun deleteAllMemories(hardDelete: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         // This is a destructive operation - queue individual deletes for each memory
         val memories = memoryDao.getAllMemoriesSnapshot(userId)
@@ -304,7 +307,9 @@ class LocalMemoryRepository(
                 operationType = if (hardDelete) SyncOperationType.HARD_DELETE_MEMORY else SyncOperationType.DELETE_MEMORY,
                 entityId = mem.id,
                 serverId = mem.serverId,
-                payload = kotlinx.serialization.json.Json.encodeToString(mapOf("hardDelete" to hardDelete)),
+                payload = JSONObject().apply {
+                    put("hardDelete", hardDelete)
+                }.toString(),
                 idempotencyKey = "${if (hardDelete) "hard_delete" else "delete"}_memory_${mem.serverId}"
             )
             syncQueueDao.insert(op)

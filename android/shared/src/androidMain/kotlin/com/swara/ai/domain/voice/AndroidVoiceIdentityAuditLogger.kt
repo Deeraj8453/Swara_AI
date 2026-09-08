@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.room.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.concurrent.Executors
 
 /**
@@ -63,7 +65,7 @@ interface AuditEventDao {
     suspend fun getTotalCount(): Long
 }
 
-actual class AndroidVoiceIdentityAuditLogger(
+actual class AndroidVoiceIdentityAuditLogger actual constructor(
     private val context: Context
 ) : VoiceIdentityAuditLogger {
 
@@ -82,6 +84,7 @@ actual class AndroidVoiceIdentityAuditLogger(
         dao.insert(entity)
         cleanupOldEvents()
         Log.d(TAG, "Logged enrollment event: ${event.eventType} for user ${event.userId}")
+        Unit
     }
 
     override suspend fun logVerificationEvent(event: VerificationAuditEvent) = withContext(Dispatchers.IO) {
@@ -89,6 +92,7 @@ actual class AndroidVoiceIdentityAuditLogger(
         dao.insert(entity)
         cleanupOldEvents()
         Log.d(TAG, "Logged verification event: ${event.eventType} (confidence: ${event.confidence}) for user ${event.userId}")
+        Unit
     }
 
     override suspend fun logStepUpAuthEvent(event: StepUpAuthAuditEvent) = withContext(Dispatchers.IO) {
@@ -96,6 +100,7 @@ actual class AndroidVoiceIdentityAuditLogger(
         dao.insert(entity)
         cleanupOldEvents()
         Log.d(TAG, "Logged step-up auth event: ${event.eventType} for action ${event.action} user ${event.userId}")
+        Unit
     }
 
     override suspend fun logSessionEvent(event: SessionAuditEvent) = withContext(Dispatchers.IO) {
@@ -103,6 +108,7 @@ actual class AndroidVoiceIdentityAuditLogger(
         dao.insert(entity)
         cleanupOldEvents()
         Log.d(TAG, "Logged session event: ${event.eventType} for user ${event.userId}")
+        Unit
     }
 
     override suspend fun logAntiSpoofingEvent(event: AntiSpoofingAuditEvent) = withContext(Dispatchers.IO) {
@@ -110,6 +116,7 @@ actual class AndroidVoiceIdentityAuditLogger(
         dao.insert(entity)
         cleanupOldEvents()
         Log.d(TAG, "Logged anti-spoofing event: ${event.eventType} for user ${event.userId}")
+        Unit
     }
 
     override suspend fun logConfigChangeEvent(event: ConfigChangeAuditEvent) = withContext(Dispatchers.IO) {
@@ -117,6 +124,7 @@ actual class AndroidVoiceIdentityAuditLogger(
         dao.insert(entity)
         cleanupOldEvents()
         Log.d(TAG, "Logged config change: ${event.setting} for user ${event.userId}")
+        Unit
     }
 
     override suspend fun getRecentEvents(limit: Int): List<AuditEvent> = withContext(Dispatchers.IO) {

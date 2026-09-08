@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import org.koin.androidx.compose.koinViewModel
@@ -15,9 +17,9 @@ import com.swara.ai.domain.system.SystemIntentsRepository
 import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Phone
 
 val supportedLanguages = listOf(
     "en-US" to "English (US)",
@@ -84,7 +86,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Mic,
+                        imageVector = androidx.compose.material.icons.Icons.Filled.PlayArrow,
                         contentDescription = "Voice Identity",
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -116,7 +118,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Memory,
+                        imageVector = androidx.compose.material.icons.Icons.Filled.List,
                         contentDescription = "Memories",
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -146,7 +148,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = PhoneAndroid,
+                        imageVector = androidx.compose.material.icons.Icons.Filled.Phone,
                         contentDescription = "Devices",
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -324,7 +326,7 @@ fun VoiceIdentityStatusChip(status: com.swara.ai.domain.voice.VoiceIdentityStatu
     Box(
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .background(color.copy(alpha = 0.15f), androidx.compose.ui.graphics.CornerRadius(16.dp))
+            .background(color.copy(alpha = 0.15f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
     ) {
         Text(
             text = text,

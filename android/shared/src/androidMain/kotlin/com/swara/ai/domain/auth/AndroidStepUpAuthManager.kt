@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
  * Uses androidx.biometric for API 23+ compatibility.
  */
 @Suppress("UNUSED_PARAMETER")
-actual class AndroidStepUpAuthManager(
+actual class AndroidStepUpAuthManager actual constructor(
     private val context: Context
 ) : StepUpAuthManager {
 
@@ -57,7 +57,7 @@ actual class AndroidStepUpAuthManager(
                 BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "Biometric hardware unavailable"
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "No biometric enrolled"
                 BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED -> "Security update required"
-                BiometricManager.BIOMETRIC_ERROR_UNABLE_TO_PROCESS -> "Unable to process biometric"
+
                 else -> "Biometric authentication not available (code: $canAuthenticate)"
             }
             Log.w(TAG, "Biometric auth not available: $reason")

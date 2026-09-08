@@ -4,8 +4,10 @@ import com.swara.ai.domain.model.Device
 import com.swara.ai.domain.repository.DeviceRepository
 import com.swara.ai.domain.repository.SyncRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import org.json.JSONObject
 
 /**
  * LocalDeviceRepository - Local-first implementation of DeviceRepository.
@@ -21,7 +23,7 @@ class LocalDeviceRepository(
 
     private suspend fun getUserId(): Long? = userStore.getUserId()
 
-    override suspend fun getDevices(includeRevoked: Boolean = false): Result<List<Device>> = withContext(Dispatchers.IO) {
+    override suspend fun getDevices(includeRevoked: Boolean): Result<List<Device>> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         val entities = if (includeRevoked) {
             deviceDao.getAll(userId).first()
@@ -40,10 +42,10 @@ class LocalDeviceRepository(
 
     override suspend fun registerDevice(
         deviceId: String,
-        deviceName: String? = null,
-        platform: String? = null,
-        appVersion: String? = null,
-        osVersion: String? = null
+        deviceName: String?,
+        platform: String?,
+        appVersion: String?,
+        osVersion: String?
     ): Result<Device> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         val now = System.currentTimeMillis()
@@ -69,15 +71,15 @@ class LocalDeviceRepository(
                 operationType = SyncOperationType.UPDATE_DEVICE,
                 entityId = existing.id,
                 serverId = existing.serverId,
-                payload = kotlinx.serialization.json.Json.encodeToString(mapOf(
-                    "deviceName" to deviceName,
-                    "isTrusted" to true
-                )),
+                payload = JSONObject().apply {
+                    put("deviceName", deviceName)
+                    put("isTrusted", true)
+                }.toString(),
                 idempotencyKey = "update_device_${existing.serverId}"
             )
             syncQueueDao.insert(op)
             syncRepository.syncDevice(existing.deviceId)
-            return Result.success(entityToDevice(updated))
+            return@withContext Result.success(entityToDevice(updated))
         }
 
         val entity = DeviceEntity(
@@ -107,13 +109,13 @@ class LocalDeviceRepository(
             operationType = SyncOperationType.REGISTER_DEVICE,
             entityId = id,
             serverId = serverId,
-            payload = kotlinx.serialization.json.Json.encodeToString(mapOf(
-                "deviceId" to deviceId,
-                "deviceName" to deviceName,
-                "platform" to platform,
-                "appVersion" to appVersion,
-                "osVersion" to osVersion
-            )),
+            payload = JSONObject().apply {
+                put("deviceId", deviceId)
+                put("deviceName", deviceName)
+                put("platform", platform)
+                put("appVersion", appVersion)
+                put("osVersion", osVersion)
+            }.toString(),
             idempotencyKey = "register_device_$serverId"
         )
         syncQueueDao.insert(op)
@@ -125,8 +127,8 @@ class LocalDeviceRepository(
 
     override suspend fun updateDevice(
         deviceId: String,
-        deviceName: String? = null,
-        isTrusted: Boolean? = null
+        deviceName: String?,
+        isTrusted: Boolean?
     ): Result<Device> = withContext(Dispatchers.IO) {
         val userId = getUserId() ?: return@withContext Result.failure(Exception("No authenticated user"))
         val existing = deviceDao.findByDeviceId(deviceId, userId)
@@ -135,7 +137,6 @@ class LocalDeviceRepository(
         val updated = existing.copy(
             deviceName = deviceName ?: existing.deviceName,
             isTrusted = isTrusted ?: existing.isTrusted,
-            updatedAt = System.currentTimeMillis(),
             syncStatus = if (existing.syncStatus == 0) 2 else existing.syncStatus
         )
         deviceDao.update(updated)
@@ -146,10 +147,10 @@ class LocalDeviceRepository(
             operationType = SyncOperationType.UPDATE_DEVICE,
             entityId = existing.id,
             serverId = existing.serverId,
-            payload = kotlinx.serialization.json.Json.encodeToString(mapOf(
-                "deviceName" to deviceName,
-                "isTrusted" to isTrusted
-            )),
+            payload = JSONObject().apply {
+                put("deviceName", deviceName)
+                put("isTrusted", isTrusted)
+            }.toString(),
             idempotencyKey = "update_device_${existing.serverId}"
         )
         syncQueueDao.insert(op)
@@ -173,7 +174,6 @@ class LocalDeviceRepository(
             isRevoked = true,
             revokedAt = now,
             isTrusted = false,
-            updatedAt = now,
             syncStatus = 2 // PENDING_UPDATE
         )
         deviceDao.update(updated)
@@ -219,7 +219,9 @@ class LocalDeviceRepository(
                 userId = userId,
                 operationType = SyncOperationType.REVOKE_OTHERS,
                 entityId = 0,
-                payload = kotlinx.serialization.json.Json.encodeToString(mapOf("currentDeviceId" to currentDeviceId)),
+                payload = JSONObject().apply {
+                    put("currentDeviceId", currentDeviceId)
+                }.toString(),
                 idempotencyKey = "revoke_others_$currentDeviceId"
             )
             syncQueueDao.insert(op)

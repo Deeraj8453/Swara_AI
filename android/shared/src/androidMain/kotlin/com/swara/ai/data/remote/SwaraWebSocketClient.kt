@@ -52,7 +52,7 @@ class SwaraWebSocketClient(
     }
 
     /** Send a chat message JSON frame. */
-    override fun sendMessage(text: String, preferredLanguage: String, autoDetect: Boolean, includePersonalContext: Boolean = true) {
+    override fun sendMessage(text: String, preferredLanguage: String, autoDetect: Boolean, includePersonalContext: Boolean) {
         val payload = JSONObject().apply {
             put("text", text)
             put("preferred_language", preferredLanguage)

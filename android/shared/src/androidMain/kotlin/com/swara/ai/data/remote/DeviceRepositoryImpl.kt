@@ -10,6 +10,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -34,7 +35,7 @@ class DeviceRepositoryImpl(
 
         val requestBuilder = Request.Builder()
             .url("$baseUrl$endpoint")
-            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: RequestBody.create("", JSON.toMediaType()))
+            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: "".toRequestBody(JSON.toMediaType()))
             .addHeader("Authorization", "Bearer $token")
             .addHeader("Content-Type", JSON)
 
@@ -64,7 +65,7 @@ class DeviceRepositoryImpl(
 
         val requestBuilder = Request.Builder()
             .url("$baseUrl$endpoint")
-            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: RequestBody.create("", JSON.toMediaType()))
+            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: "".toRequestBody(JSON.toMediaType()))
             .addHeader("Authorization", "Bearer $token")
             .addHeader("Content-Type", JSON)
 
@@ -84,7 +85,7 @@ class DeviceRepositoryImpl(
         }
     }
 
-    override suspend fun getDevices(includeRevoked: Boolean = false): Result<List<Device>> = withContext(Dispatchers.IO) {
+    override suspend fun getDevices(includeRevoked: Boolean): Result<List<Device>> = withContext(Dispatchers.IO) {
         var endpoint = "/api/v1/devices"
         if (includeRevoked) endpoint += "?include_revoked=true"
         
@@ -106,10 +107,10 @@ class DeviceRepositoryImpl(
 
     override suspend fun registerDevice(
         deviceId: String,
-        deviceName: String? = null,
-        platform: String? = null,
-        appVersion: String? = null,
-        osVersion: String? = null
+        deviceName: String?,
+        platform: String?,
+        appVersion: String?,
+        osVersion: String?
     ): Result<Device> = withContext(Dispatchers.IO) {
         val requestBody = JSONObject().apply {
             put("device_id", deviceId)
@@ -125,8 +126,8 @@ class DeviceRepositoryImpl(
 
     override suspend fun updateDevice(
         deviceId: String,
-        deviceName: String? = null,
-        isTrusted: Boolean? = null
+        deviceName: String?,
+        isTrusted: Boolean?
     ): Result<Device> = withContext(Dispatchers.IO) {
         val requestBody = JSONObject().apply {
             deviceName?.let { put("device_name", it) }

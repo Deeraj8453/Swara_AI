@@ -1,16 +1,35 @@
 package com.swara.ai.presentation.voiceidentity
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Help
+import androidx.compose.material.icons.filled.Person
 import com.swara.ai.domain.voice.*
+
+data class IndicatorData(
+    val icon: ImageVector,
+    val label: String,
+    val color: Color,
+    val isAnimating: Boolean
+)
 
 /**
  * VoiceVerificationIndicator.kt
@@ -26,7 +45,11 @@ fun VoiceVerificationIndicator(
     size: VoiceIndicatorSize = VoiceIndicatorSize.Medium,
     showLabel: Boolean = true
 ) {
-    val (icon, label, color, isAnimating) = getIndicatorData(verificationState)
+    val indicatorData = getIndicatorData(verificationState)
+    val icon = indicatorData.icon
+    val label = indicatorData.label
+    val color = indicatorData.color
+    val isAnimating = indicatorData.isAnimating
     
     val animatedColor by animateColorAsState(
         targetValue = color,
@@ -100,7 +123,10 @@ fun VoiceVerificationCompactIndicator(
     verificationState: VerificationState,
     modifier: Modifier = Modifier
 ) {
-    val (icon, _, color, isAnimating) = getIndicatorData(verificationState)
+    val indicatorData = getIndicatorData(verificationState)
+    val icon = indicatorData.icon
+    val color = indicatorData.color
+    val isAnimating = indicatorData.isAnimating
     val animatedColor by animateColorAsState(targetValue = color)
     
     Icon(
@@ -125,7 +151,10 @@ fun VoiceVerificationStatusCard(
     confidence: Float? = null,
     onRetry: (() -> Unit)? = null
 ) {
-    val (_, label, color, _) = getIndicatorData(verificationState)
+    val indicatorData = getIndicatorData(verificationState)
+    val label = indicatorData.label
+    val color = indicatorData.color
+    
     val requiresStepUp = when (verificationState) {
         is VerificationState.LowConfidence -> verificationState.requiresStepUp
         is VerificationState.UnknownSpeaker -> true
@@ -193,46 +222,47 @@ fun VoiceVerificationStatusCard(
 
 // ─── Private Helpers ────────────────────────────────────────────────────────
 
-private fun getIndicatorData(state: VerificationState): Pair<androidx.compose.material.icons.filled.ImageVector, String, Color, Boolean> {
+@Composable
+private fun getIndicatorData(state: VerificationState): IndicatorData {
     return when (state) {
         is VerificationState.Verified -> 
-            Pair(
-                androidx.compose.material.icons.Icons.Filled.VerifiedUser,
+            IndicatorData(
+                Icons.Filled.Check,
                 "Verified",
                 MaterialTheme.colorScheme.tertiary,
                 false
             )
         is VerificationState.LowConfidence ->
-            Pair(
-                androidx.compose.material.icons.Icons.Filled.VerifiedUser,
+            IndicatorData(
+                Icons.Filled.Warning,
                 "Low Confidence",
                 MaterialTheme.colorScheme.secondary,
                 false
             )
         is VerificationState.UnknownSpeaker ->
-            Pair(
-                androidx.compose.material.icons.Icons.Filled.PersonOff,
+            IndicatorData(
+                Icons.Filled.Clear,
                 "Unknown Speaker",
                 MaterialTheme.colorScheme.error,
                 false
             )
         is VerificationState.EnrollmentRequired ->
-            Pair(
-                androidx.compose.material.icons.Icons.Filled.PersonAdd,
+            IndicatorData(
+                Icons.Filled.Person,
                 "Enrollment Required",
                 MaterialTheme.colorScheme.primary,
                 false
             )
         is VerificationState.Unverified ->
-            Pair(
-                androidx.compose.material.icons.Icons.Filled.Help,
+            IndicatorData(
+                Icons.Filled.Help,
                 state.reason,
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 state.reason == "Verifying..."
             )
         is VerificationState.Error ->
-            Pair(
-                androidx.compose.material.icons.Icons.Filled.Error,
+            IndicatorData(
+                Icons.Filled.Info,
                 "Error",
                 MaterialTheme.colorScheme.error,
                 false
@@ -240,14 +270,14 @@ private fun getIndicatorData(state: VerificationState): Pair<androidx.compose.ma
     }
 }
 
-private fun getIconForState(state: VerificationState): androidx.compose.material.icons.filled.ImageVector {
+private fun getIconForState(state: VerificationState): ImageVector {
     return when (state) {
-        is VerificationState.Verified -> androidx.compose.material.icons.Icons.Filled.VerifiedUser
-        is VerificationState.LowConfidence -> androidx.compose.material.icons.Icons.Filled.VerifiedUser
-        is VerificationState.UnknownSpeaker -> androidx.compose.material.icons.Icons.Filled.PersonOff
-        is VerificationState.EnrollmentRequired -> androidx.compose.material.icons.Icons.Filled.PersonAdd
-        is VerificationState.Unverified -> androidx.compose.material.icons.Icons.Filled.Help
-        is VerificationState.Error -> androidx.compose.material.icons.Icons.Filled.Error
+        is VerificationState.Verified -> Icons.Filled.Check
+        is VerificationState.LowConfidence -> Icons.Filled.Warning
+        is VerificationState.UnknownSpeaker -> Icons.Filled.Clear
+        is VerificationState.EnrollmentRequired -> Icons.Filled.Person
+        is VerificationState.Unverified -> Icons.Filled.Help
+        is VerificationState.Error -> Icons.Filled.Info
     }
 }
 
@@ -276,11 +306,11 @@ private fun PulseRing(
     LaunchedEffect(Unit) {
         while (true) {
             // Pulse out
-            animate(1f, 0f, 1000) { alpha -> animatedAlpha = alpha }
-            animate(0.5f, 1.5f, 1000) { scale -> animatedScale = scale }
+            androidx.compose.animation.core.animate(1f, 0f, animationSpec = androidx.compose.animation.core.tween(1000)) { alpha, _ -> animatedAlpha = alpha }
+            androidx.compose.animation.core.animate(0.5f, 1.5f, animationSpec = androidx.compose.animation.core.tween(1000)) { scale, _ -> animatedScale = scale }
             // Pulse in
-            animate(0f, 1f, 500) { alpha -> animatedAlpha = alpha }
-            animate(1.5f, 0.5f, 500) { scale -> animatedScale = scale }
+            androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(500)) { alpha, _ -> animatedAlpha = alpha }
+            androidx.compose.animation.core.animate(1.5f, 0.5f, animationSpec = androidx.compose.animation.core.tween(500)) { scale, _ -> animatedScale = scale }
             kotlinx.coroutines.delay(500)
         }
     }
@@ -288,16 +318,16 @@ private fun PulseRing(
     val dpSize = size.value
     val maxRadius = (dpSize * animatedScale) / 2
     
-    androidx.compose.ui.graphics.Canvas(
+    androidx.compose.foundation.Canvas(
         modifier = Modifier
             .size(size)
             .alpha(animatedAlpha)
     ) {
         drawCircle(
             color = color,
-            center = androidx.compose.ui.geometry.Offset(dpSize / 2f, dpSize / 2f),
-            radius = maxRadius,
-            style = androidx.compose.ui.graphics.Stroke(width = 2.dp.toPx())
+            center = androidx.compose.ui.geometry.Offset(size.toPx() / 2f, size.toPx() / 2f),
+            radius = size.toPx() * animatedScale / 2f,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
         )
     }
 }

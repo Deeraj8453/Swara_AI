@@ -88,7 +88,7 @@ Example:
                             val fact = array.getString(i)
                             if (fact.isNotBlank()) {
                                 Log.i(TAG, "Extracted memory: $fact")
-                                memoryRepository.saveMemory(fact, MemoryType.PREFERENCE)
+                                memoryRepository.createMemory(content = fact, type = MemoryType.PREFERENCE.name)
                             }
                         }
                     }

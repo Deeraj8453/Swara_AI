@@ -1,6 +1,11 @@
 package com.swara.ai.presentation.memory
 
+import com.swara.ai.domain.model.MemoryStats
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -8,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Magnify
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
@@ -17,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -24,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.swara.ai.domain.model.Memory
-import com.swara.ai.domain.model.MemoryStatus
-import com.swara.ai.presentation.util.ModifierExt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -80,7 +83,7 @@ fun MemoryScreen(
                     trailingIcon = {
                         if (searchText.isNotEmpty()) {
                             IconButton(onClick = { searchText = ""; viewModel.searchMemories("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
+                                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Clear")
                             }
                         }
                     },
@@ -250,34 +253,34 @@ fun ActiveFiltersChips(
     onClearSensitivity: () -> Unit,
     onToggleShowDeleted: () -> Unit
 ) {
-    WrapLayout(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalSpacing = 8.dp,
-        verticalSpacing = 8.dp
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
     ) {
         selectedType?.let {
-            FilterChip(
+            AssistChip(
                 label = { Text("Type: $it") },
-                onDismiss = onClearType,
+                onClick = onClearType,
                 leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = "") }
             )
         }
         selectedStatus?.let {
-            FilterChip(
+            AssistChip(
                 label = { Text("Status: $it") },
-                onDismiss = onClearStatus
+                onClick = onClearStatus
             )
         }
         selectedSensitivity?.let {
-            FilterChip(
+            AssistChip(
                 label = { Text("Sensitivity: $it") },
-                onDismiss = onClearSensitivity
+                onClick = onClearSensitivity
             )
         }
         if (showDeleted) {
-            FilterChip(
+            AssistChip(
                 label = { Text("Showing Deleted") },
-                onDismiss = onToggleShowDeleted,
+                onClick = onToggleShowDeleted,
                 leadingIcon = { Icon(Icons.Default.Restore, contentDescription = "") }
             )
         }
@@ -316,41 +319,41 @@ fun MemoryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
                 ) {
-                    Chip(
+                    AssistChip(
                         label = { Text(memory.type) },
-                        onDismiss = null,
-                        leadingIcon = { Icon(Icons.Default.Label, contentDescription = "") },
-                        colors = ChipDefaults.chipColors(
+                        onClick = {},
+                        leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "") },
+                        colors = AssistChipDefaults.assistChipColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer
                         )
                     )
                     when {
                         isDeleted -> {
-                            Chip(
+                            AssistChip(
                                 label = { Text("Deleted", style = MaterialTheme.typography.labelSmall) },
-                                onDismiss = null,
-                                colors = ChipDefaults.chipColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                                onClick = {},
+                                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                             )
                         }
                         isExpired -> {
-                            Chip(
+                            AssistChip(
                                 label = { Text("Expired", style = MaterialTheme.typography.labelSmall) },
-                                onDismiss = null,
-                                colors = ChipDefaults.chipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                                onClick = {},
+                                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                             )
                         }
                         isSuperseded -> {
-                            Chip(
+                            AssistChip(
                                 label = { Text("Superseded", style = MaterialTheme.typography.labelSmall) },
-                                onDismiss = null,
-                                colors = ChipDefaults.chipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+                                onClick = {},
+                                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
                             )
                         }
                         isArchived -> {
-                            Chip(
+                            AssistChip(
                                 label = { Text("Archived", style = MaterialTheme.typography.labelSmall) },
-                                onDismiss = null,
-                                colors = ChipDefaults.chipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                onClick = {},
+                                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             )
                         }
                     }
@@ -378,24 +381,25 @@ fun MemoryCard(
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            // Keywords
-            if (memory.keywords.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                WrapLayout(
-                    horizontalSpacing = 4.dp,
-                    verticalSpacing = 4.dp
-                ) {
-                    memory.keywords.forEach { keyword ->
-                        Chip(
-                            label = { Text(keyword, style = MaterialTheme.typography.labelSmall) },
-                            onDismiss = null,
-                            colors = ChipDefaults.chipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
+        // Keywords
+        if (memory.keywords.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+            ) {
+                memory.keywords.forEach { keyword ->
+                    AssistChip(
+                        onClick = {},
+                        label = { Text(keyword, style = MaterialTheme.typography.labelSmall) },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         )
-                    }
+                    )
                 }
             }
+        }
 
             // Footer with timestamps and actions
             Spacer(modifier = Modifier.height(12.dp))
@@ -404,7 +408,7 @@ fun MemoryCard(
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(crossAxisSize = androidx.compose.ui.layout.CrossAxisSize.Fill) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(memory.createdAt.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     memory.updatedAt?.let { updated ->
                         Text("Updated: ${updated.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -440,7 +444,7 @@ fun ErrorStateCard(message: String, onRetry: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Default.Error, contentDescription = "Error", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+            Icon(androidx.compose.material.icons.Icons.Filled.Warning, contentDescription = "Error", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
             Spacer(modifier = Modifier.height(16.dp))
             Text("Error", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
             Spacer(modifier = Modifier.height(8.dp))
@@ -462,7 +466,7 @@ fun EmptyStateCard(onCreateFirst: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
         ) {
-            Icon(Icons.Default.Psychology, contentDescription = "Memories", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
+            Icon(androidx.compose.material.icons.Icons.Filled.List, contentDescription = "Memories", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
             Spacer(modifier = Modifier.height(16.dp))
             Text("No Memories Yet", style = MaterialTheme.typography.titleLarge)
             Spacer(modifier = Modifier.height(8.dp))

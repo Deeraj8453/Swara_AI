@@ -103,16 +103,20 @@ class VoiceIdentityRepositoryImpl(
     private var isCapturingVerification = false
     private val verificationScope = CoroutineScope(Dispatchers.IO + Job())
 
+    private val scope = CoroutineScope(Dispatchers.Main + Job())
+
     // Forward enrollment engine state
     init {
-        enrollmentEngine.enrollmentState.distinctUntilChanged().collect { state ->
-            _enrollmentState.value = state
+        scope.launch {
+            enrollmentEngine.enrollmentState.collect { state ->
+                _enrollmentState.value = state
+            }
         }
 
         // Listen for device lock events to invalidate session
         deviceLockListener.onDeviceLock { reason ->
-            invalidateVerifiedSession()
             scope.launch {
+                invalidateVerifiedSession()
                 auditLogger.logSessionEvent(SessionAuditEvent(
                     userId = getCurrentUserId() ?: "unknown",
                     deviceId = getDeviceId(),
@@ -126,8 +130,6 @@ class VoiceIdentityRepositoryImpl(
         // Initialize owner identity state from local status
         initializeOwnerIdentityState()
     }
-
-    private val scope = CoroutineScope(Dispatchers.Main + Job())
 
     // ─── Repository Interface ────────────────────────────────────────────────
 
@@ -282,23 +284,23 @@ class VoiceIdentityRepositoryImpl(
                 // Update owner identity state
                 if (status is VoiceIdentityStatus.Enrolled) {
                     updateOwnerIdentityStateEnrolled(status)
+                    
+                    scope.launch {
+                        auditLogger.logEnrollmentEvent(EnrollmentAuditEvent(
+                            userId = userId,
+                            deviceId = deviceId,
+                            eventType = EnrollmentEventType.COMPLETED,
+                            provider = status.provider,
+                            sampleCount = status.sampleCount,
+                            qualityScore = status.qualityScore,
+                            modelVersion = embeddingProvider.modelVersion,
+                            enrollmentVersion = status.enrollmentVersion,
+                            success = true
+                        ))
+                    }
                 }
 
-                scope.launch {
-                    auditLogger.logEnrollmentEvent(EnrollmentAuditEvent(
-                        userId = userId,
-                        deviceId = deviceId,
-                        eventType = EnrollmentEventType.COMPLETED,
-                        provider = status.provider,
-                        sampleCount = status.sampleCount,
-                        qualityScore = status.qualityScore,
-                        modelVersion = embeddingProvider.modelVersion,
-                        enrollmentVersion = status.enrollmentVersion,
-                        success = true
-                    ))
-                }
-
-                return@withContext EnrollmentResult(
+                EnrollmentResult(
                     success = true,
                     voiceIdentityStatus = status as? VoiceIdentityStatus.Enrolled,
                     message = json.getString("message")
@@ -382,12 +384,12 @@ class VoiceIdentityRepositoryImpl(
                     state = localResult.state.toString(),
                     requiresStepUp = localResult.requiresStepUp,
                     modelVersion = embeddingProvider.modelVersion,
-                    audioDurationMs = audioData.size / 32, // 16kHz 16-bit mono
+                    audioDurationMs = (audioData.size / 32).toLong(), // 16kHz 16-bit mono
                     success = localResult.state is VerificationState.Verified
                 ))
             }
 
-            return localResult
+            return@withContext localResult
         }
 
         // Fallback to backend verification
@@ -423,7 +425,7 @@ class VoiceIdentityRepositoryImpl(
                             state = "ERROR",
                             requiresStepUp = true,
                             modelVersion = embeddingProvider.modelVersion,
-                            audioDurationMs = audioData.size / 32,
+                            audioDurationMs = (audioData.size / 32).toLong(),
                             success = false,
                             errorMessage = "HTTP ${response.code}"
                         ))
@@ -450,7 +452,7 @@ class VoiceIdentityRepositoryImpl(
                         state = result.state.toString(),
                         requiresStepUp = result.requiresStepUp,
                         modelVersion = embeddingProvider.modelVersion,
-                        audioDurationMs = audioData.size / 32,
+                        audioDurationMs = (audioData.size / 32).toLong(),
                         success = result.state is VerificationState.Verified
                     ))
                 }
@@ -477,7 +479,7 @@ class VoiceIdentityRepositoryImpl(
                     state = "ERROR",
                     requiresStepUp = true,
                     modelVersion = embeddingProvider.modelVersion,
-                    audioDurationMs = audioData.size / 32,
+                    audioDurationMs = (audioData.size / 32).toLong(),
                     success = false,
                     errorMessage = e.message
                 ))
@@ -491,7 +493,7 @@ class VoiceIdentityRepositoryImpl(
         // Check if enrolled
         val currentStatus = _voiceIdentityStatus.value
         if (currentStatus !is VoiceIdentityStatus.Enrolled) {
-            return OwnerIdentityState.EnrollmentRequired
+            return@withContext OwnerIdentityState.EnrollmentRequired
         }
 
         // Capture verification audio
@@ -501,10 +503,10 @@ class VoiceIdentityRepositoryImpl(
         if (audioData.isEmpty()) {
             val errorState = OwnerIdentityState.Error("Failed to capture verification audio")
             _ownerIdentityState.value = errorState
-            return errorState
+            return@withContext _ownerIdentityState.value
         }
 
-        val userId = getCurrentUserId() ?: return OwnerIdentityState.Error("Not authenticated")
+        val userId = getCurrentUserId() ?: return@withContext OwnerIdentityState.Error("Not authenticated")
         val deviceId = getDeviceId()
 
         // Verify locally first
@@ -529,7 +531,7 @@ class VoiceIdentityRepositoryImpl(
                 }
             }
 
-            return _ownerIdentityState.value
+            return@withContext _ownerIdentityState.value
         }
 
         // Fallback to backend
@@ -552,7 +554,7 @@ class VoiceIdentityRepositoryImpl(
             }
         }
 
-        return _ownerIdentityState.value
+        return@withContext _ownerIdentityState.value
     }
 
     override suspend fun deleteVoiceIdentity(): Boolean = withContext(Dispatchers.IO) {
@@ -588,7 +590,7 @@ class VoiceIdentityRepositoryImpl(
                 ))
             }
 
-            return true
+            return@withContext true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete voice identity", e)
 
@@ -604,7 +606,7 @@ class VoiceIdentityRepositoryImpl(
                 ))
             }
 
-            return false
+            return@withContext false
         }
     }
 
@@ -675,7 +677,7 @@ class VoiceIdentityRepositoryImpl(
     override suspend fun getLocalEmbedding(): ByteArray? = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val encoded = prefs.getString(KEY_EMBEDDING, null)
-        return encoded?.let { Base64.decode(it, Base64.DEFAULT) }
+        encoded?.let { Base64.decode(it, Base64.DEFAULT) }
     }
 
     override suspend fun storeLocalEmbedding(embedding: ByteArray) = withContext(Dispatchers.IO) {
@@ -683,12 +685,14 @@ class VoiceIdentityRepositoryImpl(
         val encoded = Base64.encodeToString(embedding, Base64.DEFAULT)
         prefs.edit().putString(KEY_EMBEDDING, encoded).apply()
         Log.d(TAG, "Stored local embedding (${embedding.size} bytes)")
+        Unit
     }
 
     override suspend fun clearLocalEmbedding() = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().remove(KEY_EMBEDDING).apply()
         Log.d(TAG, "Cleared local embedding")
+        Unit
     }
 
     override suspend fun checkActionAccess(actionSensitivity: ActionSensitivity, actionName: String): IdentityPolicyDecision {
@@ -774,7 +778,7 @@ class VoiceIdentityRepositoryImpl(
         }
 
         record.startRecording()
-        val targetBytes = VERIFICATION_SAMPLE_RATE * 2 * (VERIFICATION_CAPTURE_DURATION_MS / 1000) // 16-bit = 2 bytes
+        val targetBytes = (VERIFICATION_SAMPLE_RATE * 2 * (VERIFICATION_CAPTURE_DURATION_MS / 1000)).toInt() // 16-bit = 2 bytes
         val audioBuffer = ByteArray(targetBytes)
         var totalRead = 0
 
@@ -863,8 +867,8 @@ class VoiceIdentityRepositoryImpl(
 
     private fun parseVerificationResponse(json: JSONObject): VerificationResult {
         val stateStr = json.getString("state")
-        val confidence = json.getDouble("confidence", 0.0).toFloat()
-        val requiresStepUp = json.getBoolean("requires_step_up", true)
+        val confidence = json.optDouble("confidence", 0.0).toFloat()
+        val requiresStepUp = json.optBoolean("requires_step_up", true)
         val message = json.getString("message")
         
         val state = when (stateStr) {
@@ -876,5 +880,13 @@ class VoiceIdentityRepositoryImpl(
         }
         
         return VerificationResult(state, confidence, requiresStepUp, message)
+    }
+
+    private suspend fun getCurrentUserId(): String? {
+        return authRepository.getAccessToken()?.let { "user_id_from_token" }
+    }
+
+    private fun getDeviceId(): String {
+        return "android_device_id"
     }
 }

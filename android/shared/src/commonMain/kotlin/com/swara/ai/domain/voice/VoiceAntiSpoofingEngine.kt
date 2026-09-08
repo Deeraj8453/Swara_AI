@@ -1,6 +1,7 @@
 package com.swara.ai.domain.voice
 
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * VoiceAntiSpoofingEngine.kt
@@ -48,6 +49,9 @@ interface VoiceAntiSpoofingEngine {
 // ─── Anti-Spoofing State ──────────────────────────────────────────────────────
 
 sealed interface AntiSpoofingState {
+    /** Model loaded and ready for inference */
+    object Ready : AntiSpoofingState
+
     /** Live speaker detected - passed liveness check */
     data class Passed(val confidence: Float, val details: List<LivenessCheck>) : AntiSpoofingState
 

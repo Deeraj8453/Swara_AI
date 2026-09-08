@@ -36,7 +36,7 @@ class AndroidVoiceEnrollmentEngine(
     // In-memory session store (use DataStore/Room for persistence across process death)
     private val sessions = ConcurrentHashMap<String, EnrollmentSession>()
 
-    private data class EnrollmentSession(
+    private inner class EnrollmentSession(
         val sessionId: String,
         val provider: String,
         val samples: MutableList<ByteArray> = mutableListOf(),
@@ -196,6 +196,7 @@ class AndroidVoiceEnrollmentEngine(
         sessions.remove(sessionId)
         _enrollmentState.value = EnrollmentState.Cancelled("Enrollment cancelled by user")
         Log.d(TAG, "Cancelled enrollment session: $sessionId")
+        Unit
     }
 
     override fun hasActiveSession(): Boolean {

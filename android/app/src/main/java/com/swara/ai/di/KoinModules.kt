@@ -105,7 +105,29 @@ val appModule = module {
             verificationEngine = get(),
             enrollmentEngine = get(),
             embeddingProvider = get(),
+            audioPreprocessor = get(),
+            sessionManager = get(),
+            deviceLockListener = get(),
+            auditLogger = get(),
             tokenStore = get()
+        )
+    }
+
+    // ── Voice Identity Session & Security ────────────────────────────────────────
+    single<VerificationSessionManager> {
+        DefaultVerificationSessionManager(
+            config = SessionConfig.DEFAULT,
+            scope = CoroutineScope(Dispatchers.Main + Job()),
+            deviceLockListener = get()
+        )
+    }
+    single<DeviceLockListener> {
+        AndroidDeviceLockListener(androidContext())
+    }
+    single<VoiceIdentityAuditLogger> {
+        AndroidVoiceIdentityAuditLogger(
+            context = androidContext(),
+            auditLogger = get()
         )
     }
 
@@ -253,6 +275,6 @@ val appModule = module {
 
     // ── Voice & Audio ─────────────────────────────────────────────────────────
     single { com.swara.ai.domain.voice.WakeWordDetector(androidContext()) }
-    single<com.swara.ai.domain.voice.VoiceAntiSpoofingEngine> { com.swara.ai.domain.voice.AndroidVoiceAntiSpoofingEngine(androidContext()) }
+    single<com.swara.ai.domain.voice.VoiceAntiSpoofingEngine> { com.swara.ai.domain.voice.TfliteAntiSpoofingEngine(androidContext()) }
     single<com.swara.ai.domain.auth.StepUpAuthManager> { com.swara.ai.domain.auth.AndroidStepUpAuthManager(androidContext()) }
 }

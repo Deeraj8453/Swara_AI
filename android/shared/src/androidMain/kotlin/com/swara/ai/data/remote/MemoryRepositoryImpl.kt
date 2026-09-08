@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,7 +38,7 @@ class MemoryRepositoryImpl(
 
         val requestBuilder = Request.Builder()
             .url("$baseUrl$endpoint")
-            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: RequestBody.create("", JSON.toMediaType()))
+            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: "".toRequestBody(JSON.toMediaType()))
             .addHeader("Authorization", "Bearer $token")
             .addHeader("Content-Type", JSON)
 
@@ -67,7 +68,7 @@ class MemoryRepositoryImpl(
 
         val requestBuilder = Request.Builder()
             .url("$baseUrl$endpoint")
-            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: RequestBody.create("", JSON.toMediaType()))
+            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: "".toRequestBody(JSON.toMediaType()))
             .addHeader("Authorization", "Bearer $token")
             .addHeader("Content-Type", JSON)
 
@@ -88,11 +89,11 @@ class MemoryRepositoryImpl(
     }
 
     override suspend fun getMemories(
-        limit: Int = 100,
-        page: Int = 1,
-        type: String? = null,
-        status: String? = null,
-        sensitivity: String? = null
+        limit: Int,
+        page: Int,
+        type: String?,
+        status: String?,
+        sensitivity: String?
     ): Result<MemorySearchResult> = withContext(Dispatchers.IO) {
         var endpoint = "/api/v1/memories?limit=$limit&page=$page"
         if (type != null) endpoint += "&type=$type"
@@ -123,9 +124,9 @@ class MemoryRepositoryImpl(
 
     override suspend fun searchMemories(
         query: String,
-        limit: Int = 10,
-        type: String? = null,
-        sensitivity: String? = null
+        limit: Int,
+        type: String?,
+        sensitivity: String?
     ): Result<List<Memory>> = withContext(Dispatchers.IO) {
         val requestBody = JSONObject().apply {
             put("query", query)
@@ -146,13 +147,13 @@ class MemoryRepositoryImpl(
 
     override suspend fun createMemory(
         content: String,
-        type: String = "SEMANTIC",
-        sensitivity: String = "NORMAL",
-        source: String = "USER_STATED",
-        importanceScore: Int = 5,
-        confidence: Float = 1.0f,
-        keywords: List<String> = emptyList(),
-        expiresAt: String? = null
+        type: String,
+        sensitivity: String,
+        source: String,
+        importanceScore: Int,
+        confidence: Float,
+        keywords: List<String>,
+        expiresAt: String?
     ): Result<Memory> = withContext(Dispatchers.IO) {
         val requestBody = JSONObject().apply {
             put("content", content)
@@ -170,12 +171,12 @@ class MemoryRepositoryImpl(
 
     override suspend fun updateMemory(
         id: String,
-        content: String? = null,
-        summary: String? = null,
-        importanceScore: Int? = null,
-        confidence: Float? = null,
-        keywords: List<String>? = null,
-        expiresAt: String? = null,
+        content: String?,
+        summary: String?,
+        importanceScore: Int?,
+        confidence: Float?,
+        keywords: List<String>?,
+        expiresAt: String?,
         version: Int
     ): Result<Memory> = withContext(Dispatchers.IO) {
         val requestBody = JSONObject().apply {
@@ -192,7 +193,7 @@ class MemoryRepositoryImpl(
         }
     }
 
-    override suspend fun deleteMemory(id: String, hardDelete: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun deleteMemory(id: String, hardDelete: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         val endpoint = "/api/v1/memories/$id?hard_delete=$hardDelete"
         authenticatedRequest("DELETE", endpoint).mapCatching { Unit }
     }
@@ -203,7 +204,7 @@ class MemoryRepositoryImpl(
         }
     }
 
-    override suspend fun deleteAllMemories(hardDelete: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun deleteAllMemories(hardDelete: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         val endpoint = "/api/v1/memories/all?hard_delete=$hardDelete"
         authenticatedRequest("DELETE", endpoint).mapCatching { Unit }
     }

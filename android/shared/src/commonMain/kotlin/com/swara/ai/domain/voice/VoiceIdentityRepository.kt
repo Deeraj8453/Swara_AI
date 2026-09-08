@@ -1,6 +1,6 @@
 package com.swara.ai.domain.voice
 
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * VoiceIdentityRepository.kt
@@ -11,16 +11,16 @@ import kotlinx.coroutines.flow.Flow
 interface VoiceIdentityRepository {
 
     /** Current voice identity status as a Flow for reactive UI. */
-    val voiceIdentityStatus: Flow<VoiceIdentityStatus>
+    val voiceIdentityStatus: StateFlow<VoiceIdentityStatus>
 
     /** Current verification state as a Flow for reactive UI. */
-    val verificationState: Flow<VerificationState>
+    val verificationState: StateFlow<VerificationState>
 
     /** Current enrollment state as a Flow for reactive UI. */
-    val enrollmentState: Flow<EnrollmentState>
+    val enrollmentState: StateFlow<EnrollmentState>
 
     /** Unified owner identity state machine - single source of truth for "who is speaking". */
-    val ownerIdentityState: Flow<OwnerIdentityState>
+    val ownerIdentityState: StateFlow<OwnerIdentityState>
 
     /**
      * Fetch voice identity status from backend.

@@ -1,6 +1,5 @@
 package com.swara.ai.domain.voice
 
-import android.media.AudioFormat
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -122,7 +121,7 @@ class AndroidAudioPreprocessor(
         val numFrames = standardData.size / frameBytes
 
         if (numFrames == 0) {
-            return VoiceActivityResult.empty(calculateDurationMs(standardData.size, sampleRate))
+            return@withContext VoiceActivityResult.empty(calculateDurationMs(standardData.size, sampleRate))
         }
 
         val speechSegments = mutableListOf<SpeechSegment>()
@@ -146,7 +145,7 @@ class AndroidAudioPreprocessor(
                 val segmentEnd = (i * 10).toLong()
                 if (segmentEnd - segmentStart >= config.minSpeechDurationMs) {
                     speechSegments.add(SpeechSegment(segmentStart, segmentEnd, 0.9f))
-                    totalSpeechFrames += (segmentEnd - segmentStart) / 10
+                    totalSpeechFrames += ((segmentEnd - segmentStart) / 10).toInt()
                 }
             }
         }
@@ -156,7 +155,7 @@ class AndroidAudioPreprocessor(
             val segmentEnd = calculateDurationMs(standardData.size, sampleRate)
             if (segmentEnd - segmentStart >= config.minSpeechDurationMs) {
                 speechSegments.add(SpeechSegment(segmentStart, segmentEnd, 0.9f))
-                totalSpeechFrames += (segmentEnd - segmentStart) / 10
+                totalSpeechFrames += ((segmentEnd - segmentStart) / 10).toInt()
             }
         }
 
@@ -195,7 +194,7 @@ class AndroidAudioPreprocessor(
             currentFormat = currentFormat.copy(sampleRate = config.targetSampleRate)
         }
 
-        return currentData
+        currentData
     }
 
     override fun destroy() {
@@ -213,8 +212,8 @@ class AndroidAudioPreprocessor(
                 val result = ByteArray(audioData.size * 2)
                 for (i in audioData.indices) {
                     val sample = (audioData[i].toInt() - 128) * 256 // Convert to signed 16-bit
-                    result[i * 2] = (sample & 0xFF).toByte()
-                    result[i * 2 + 1] = ((sample >> 8) & 0xFF).toByte()
+                    result[i * 2] = (sample and 0xFF).toByte()
+                    result[i * 2 + 1] = ((sample shr 8) and 0xFF).toByte()
                 }
                 result
             }
@@ -226,7 +225,7 @@ class AndroidAudioPreprocessor(
                 val outBuffer = ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN)
                 for (i in 0 until floatCount) {
                     val f = buffer.getFloat()
-                    val sample = (f * MAX_16BIT).coerceIn(-32768.0, 32767.0).toShort()
+                    val sample = (f * MAX_16BIT).coerceIn(-32768.0, 32767.0).toInt().toShort()
                     outBuffer.putShort(sample)
                 }
                 result
@@ -280,7 +279,7 @@ class AndroidAudioPreprocessor(
             if (idx + 1 < inputSamples) {
                 val s1 = inBuffer.getShort(idx * 2)
                 val s2 = inBuffer.getShort((idx + 1) * 2)
-                sample = (s1 + (s2 - s1) * frac).toShort()
+                sample = (s1 + (s2 - s1) * frac).toInt().toShort()
             } else if (idx < inputSamples) {
                 sample = inBuffer.getShort(idx * 2)
             } else {
@@ -311,7 +310,7 @@ class AndroidAudioPreprocessor(
 
         for (i in 0 until audioData.size / 2) {
             val sample = inBuffer.getShort()
-            val normalized = (sample * clampedGain).coerceIn(-32768.0, 32767.0).toShort()
+            val normalized = (sample * clampedGain).coerceIn(-32768.0f, 32767.0f).toInt().toShort()
             outBuffer.putShort(normalized)
         }
 

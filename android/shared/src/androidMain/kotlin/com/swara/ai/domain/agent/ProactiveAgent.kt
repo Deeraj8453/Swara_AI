@@ -47,9 +47,9 @@ class ProactiveAgent (
 
     suspend fun evaluateContext(context: ProactiveContext): ProactiveDecision {
         // Fetch memories that might be relevant to routine
-        val habits = memoryRepository.searchMemories("routine habit schedule daily")
-        val habitText = if (habits.isNotEmpty()) {
-            "User Habits/Preferences:\n" + habits.joinToString("\n") { "- ${it.content}" }
+        val habitsList = memoryRepository.searchMemories("routine habit schedule daily").getOrNull() ?: emptyList()
+        val habitText = if (habitsList.isNotEmpty()) {
+            "User Habits/Preferences:\n" + habitsList.joinToString("\n") { "- ${it.content}" }
         } else {
             "No known habits."
         }

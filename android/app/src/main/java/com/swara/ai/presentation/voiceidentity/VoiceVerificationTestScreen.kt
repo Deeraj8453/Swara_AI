@@ -13,9 +13,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavController
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.navigation.NavController
 import com.swara.ai.domain.voice.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,14 +59,175 @@ fun VoiceVerificationTestScreen(
     var visualizerJob by remember { mutableStateOf<Job?>(null) }
 
     // Audio configuration
-    private val SAMPLE_RATE = 16000
-    private val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
-    private val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
-    private val VERIFICATION_DURATION_MS = 3000L // 3 seconds
+    val SAMPLE_RATE = 16000
+    val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
+    val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
+    val VERIFICATION_DURATION_MS = 3000L // 3 seconds
 
     // Result state
     var verificationResult by remember { mutableStateOf<String?>(null) }
     var verificationConfidence by remember { mutableStateOf<Float?>(null) }
+
+    fun stopAndVerify() {
+        if (!isRecording) return
+
+        recordingScope.launch(Dispatchers.IO) {
+            try {
+                val recorder = audioRecord
+                audioRecord = null
+                isRecording = false
+                visualizerJob?.cancel()
+
+                recorder?.apply {
+                    stop()
+                    release()
+                }
+
+                val audioBytes = recordedAudio ?: return@launch
+                recordedAudio = null
+
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    val result = viewModel.captureAndVerifySpeaker()
+                    when (result) {
+                        is OwnerIdentityState.VerifiedOwner -> {
+                            verificationResult = "VERIFIED OWNER"
+                            verificationConfidence = result.confidence
+                        }
+                        is OwnerIdentityState.LowConfidence -> {
+                            verificationResult = "LOW CONFIDENCE"
+                            verificationConfidence = result.confidence
+                        }
+                        is OwnerIdentityState.UnknownSpeaker -> {
+                            verificationResult = "UNKNOWN SPEAKER"
+                            verificationConfidence = result.confidence
+                        }
+                        is OwnerIdentityState.EnrollmentRequired -> {
+                            verificationResult = "NOT ENROLLED"
+                        }
+                        is OwnerIdentityState.Error -> {
+                            verificationResult = "ERROR: ${result.message}"
+                        }
+                        else -> {
+                            verificationResult = "RESULT: ${result}"
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("VoiceVerificationTest", "Failed to stop/verify", e)
+                isRecording = false
+                verificationResult = "Error: ${e.message}"
+            }
+        }
+    }
+
+    fun stopRecording() {
+        if (isRecording) {
+            recordingScope.launch(Dispatchers.IO) {
+                try {
+                    val recorder = audioRecord
+                    audioRecord = null
+                    isRecording = false
+                    visualizerJob?.cancel()
+                    recorder?.apply {
+                        stop()
+                        release()
+                    }
+                    recordedAudio = null
+                } catch (e: Exception) {
+                    Log.e("VoiceVerificationTest", "Failed to stop recording", e)
+                }
+            }
+        }
+    }
+
+    fun startVisualizer(recorder: AudioRecord) {
+        visualizerJob = recordingScope.launch(Dispatchers.Main) {
+            val buffer = ShortArray(160) // 10ms at 16kHz
+            while (isRecording) {
+                val read = recorder.read(buffer, 0, buffer.size)
+                if (read > 0) {
+                    var max = 0
+                    for (i in 0 until read) {
+                        if (Math.abs(buffer[i].toInt()) > max) {
+                            max = Math.abs(buffer[i].toInt())
+                        }
+                    }
+                    audioAmplitude = (max / 32768f).coerceIn(0f, 1f)
+                }
+                kotlinx.coroutines.delay(10)
+            }
+            audioAmplitude = 0f
+        }
+    }
+
+    fun captureVerificationAudio(recorder: AudioRecord) {
+        recordingScope.launch(Dispatchers.IO) {
+            val buffer = ByteArray(SAMPLE_RATE * 2 * (VERIFICATION_DURATION_MS / 1000).toInt())
+            var totalRead = 0
+
+            while (isRecording && totalRead < buffer.size) {
+                val remaining = buffer.size - totalRead
+                val read = recorder.read(buffer, totalRead, remaining.coerceAtMost(4096))
+                if (read > 0) {
+                    totalRead += read
+                } else if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
+                    Log.e("VoiceVerificationTest", "AudioRecord read error: $read")
+                    break
+                }
+            }
+
+            if (totalRead > 0) {
+                recordedAudio = buffer.copyOf(totalRead)
+            }
+
+            if (isRecording) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    stopAndVerify()
+                }
+            }
+        }
+    }
+
+    fun startRecording() {
+        if (isRecording) return
+        verificationResult = null
+        verificationConfidence = null
+
+        recordingScope.launch(Dispatchers.IO) {
+            try {
+                val minBufferSize = AudioRecord.getMinBufferSize(
+                    SAMPLE_RATE,
+                    CHANNEL_CONFIG,
+                    AUDIO_FORMAT
+                )
+                val bufferSize = maxOf(minBufferSize, SAMPLE_RATE * 2 * 4) // 4 seconds buffer
+
+                val recorder = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    SAMPLE_RATE,
+                    CHANNEL_CONFIG,
+                    AUDIO_FORMAT,
+                    bufferSize
+                )
+
+                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    throw IllegalStateException("AudioRecord failed to initialise")
+                }
+
+                audioRecord = recorder
+                recorder.startRecording()
+                isRecording = true
+                recordedAudio = null
+
+                startVisualizer(recorder)
+                captureVerificationAudio(recorder)
+            } catch (e: Exception) {
+                Log.e("VoiceVerificationTest", "Failed to start recording", e)
+                isRecording = false
+            }
+        }
+    }
+
 
     // Cleanup on leave
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -78,8 +250,8 @@ fun VoiceVerificationTestScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             androidx.compose.material3.IconButton(onClick = { navController.popBackStack() }) {
-                androidx.compose.material.Icon(
-                    imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back"
                 )
             }
@@ -128,7 +300,7 @@ fun VoiceVerificationTestScreen(
                                 modifier = Modifier
                                     .width((100.dp * audioAmplitude).coerceAtLeast(20.dp))
                                     .height(8.dp)
-                                    .background(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.CornerRadius(4.dp))
+                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -153,7 +325,7 @@ fun VoiceVerificationTestScreen(
                         Text("Stop & Verify")
                     }
                 } else if (isVerifying) {
-                    androidx.compose.material3.ProgressIndicator(
+                    androidx.compose.material3.CircularProgressIndicator(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
@@ -200,193 +372,16 @@ fun VoiceVerificationTestScreen(
             }
         }
     }
-
-    // ─── Recording Functions ────────────────────────────────────────────────
-
-    private fun startRecording() {
-        if (isRecording) return
-        verificationResult = null
-        verificationConfidence = null
-
-        recordingScope.launch(Dispatchers.IO) {
-            try {
-                val minBufferSize = AudioRecord.getMinBufferSize(
-                    SAMPLE_RATE,
-                    CHANNEL_CONFIG,
-                    AUDIO_FORMAT
-                )
-                val bufferSize = maxOf(minBufferSize, SAMPLE_RATE * 2 * 4) // 4 seconds buffer
-
-                val recorder = AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                    SAMPLE_RATE,
-                    CHANNEL_CONFIG,
-                    AUDIO_FORMAT,
-                    bufferSize
-                )
-
-                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                    throw IllegalStateException("AudioRecord failed to initialise")
-                }
-
-                audioRecord = recorder
-                recorder.startRecording()
-                isRecording = true
-                recordedAudio = null
-
-                // Start visualizer
-                startVisualizer(recorder)
-                // Capture audio for verification duration
-                captureVerificationAudio(recorder)
-                Log.d("VoiceVerificationTest", "AudioRecord started")
-            } catch (e: Exception) {
-                Log.e("VoiceVerificationTest", "Failed to start recording", e)
-                isRecording = false
-            }
-        }
-    }
-
-    private fun stopAndVerify() {
-        if (!isRecording) return
-
-        recordingScope.launch(Dispatchers.IO) {
-            try {
-                val recorder = audioRecord
-                audioRecord = null
-                isRecording = false
-                visualizerJob?.cancel()
-
-                recorder?.apply {
-                    stop()
-                    release()
-                }
-
-                // Use the recorded audio bytes
-                val audioBytes = recordedAudio ?: return@launch
-                recordedAudio = null
-
-                // Convert to base64 and verify
-                val audioBase64 = Base64.encodeToString(audioBytes, Base64.DEFAULT)
-
-                // Verify on main thread
-                kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    val result = viewModel.captureAndVerifySpeaker()
-                    // The ownerIdentityState will be updated automatically
-                    // We can also show immediate feedback
-                    when (result) {
-                        is OwnerIdentityState.VerifiedOwner -> {
-                            verificationResult = "VERIFIED OWNER"
-                            verificationConfidence = result.confidence
-                        }
-                        is OwnerIdentityState.LowConfidence -> {
-                            verificationResult = "LOW CONFIDENCE"
-                            verificationConfidence = result.confidence
-                        }
-                        is OwnerIdentityState.UnknownSpeaker -> {
-                            verificationResult = "UNKNOWN SPEAKER"
-                            verificationConfidence = result.confidence
-                        }
-                        is OwnerIdentityState.EnrollmentRequired -> {
-                            verificationResult = "NOT ENROLLED"
-                        }
-                        is OwnerIdentityState.Error -> {
-                            verificationResult = "ERROR: ${result.message}"
-                        }
-                        else -> {
-                            verificationResult = "RESULT: ${result}"
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("VoiceVerificationTest", "Failed to stop/verify", e)
-                isRecording = false
-                verificationResult = "Error: ${e.message}"
-            }
-        }
-    }
-
-    private fun stopRecording() {
-        if (isRecording) {
-            recordingScope.launch(Dispatchers.IO) {
-                try {
-                    val recorder = audioRecord
-                    audioRecord = null
-                    isRecording = false
-                    visualizerJob?.cancel()
-                    recorder?.apply {
-                        stop()
-                        release()
-                    }
-                    recordedAudio = null
-                } catch (e: Exception) {
-                    Log.e("VoiceVerificationTest", "Failed to stop recording", e)
-                }
-            }
-        }
-    }
-
-    private fun startVisualizer(recorder: AudioRecord) {
-        visualizerJob = recordingScope.launch(Dispatchers.Main) {
-            val buffer = ShortArray(160) // 10ms at 16kHz
-            while (isRecording) {
-                try {
-                    val read = recorder.read(buffer, 0, buffer.size)
-                    if (read > 0) {
-                        var sumSquares = 0L
-                        for (i in 0 until read) {
-                            val sample = buffer[i].toLong()
-                            sumSquares += sample * sample
-                        }
-                        val rms = Math.sqrt(sumSquares.toDouble() / read)
-                        audioAmplitude = (rms / 5000.0).coerceIn(0.0, 1.0).toFloat()
-                    }
-                } catch (e: Exception) {
-                    // Ignore
-                }
-                kotlinx.coroutines.delay(50)
-            }
-            audioAmplitude = 0f
-        }
-    }
-
-    private fun captureVerificationAudio(recorder: AudioRecord) {
-        recordingScope.launch(Dispatchers.IO) {
-            val buffer = ByteArray(SAMPLE_RATE * 2 * (VERIFICATION_DURATION_MS / 1000))
-            var totalRead = 0
-
-            while (isRecording && totalRead < buffer.size) {
-                val remaining = buffer.size - totalRead
-                val read = recorder.read(buffer, totalRead, remaining.coerceAtMost(4096))
-                if (read > 0) {
-                    totalRead += read
-                } else if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
-                    Log.e("VoiceVerificationTest", "AudioRecord read error: $read")
-                    break
-                }
-            }
-
-            if (totalRead > 0) {
-                recordedAudio = buffer.copyOf(totalRead)
-            }
-
-            // Auto-stop after duration
-            if (isRecording) {
-                kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    stopAndVerify()
-                }
-            }
-        }
-    }
 }
 
 @Composable
 fun VerificationResultCard(result: String, confidence: Float?) {
-    val (color, icon) = when {
-        result.contains("VERIFIED OWNER") -> Pair(MaterialTheme.colorScheme.tertiary, androidx.compose.material.icons.Icons.Default.CheckCircle)
-        result.contains("LOW CONFIDENCE") -> Pair(MaterialTheme.colorScheme.secondary, androidx.compose.material.icons.Icons.Default.Warning)
-        result.contains("UNKNOWN SPEAKER") -> Pair(MaterialTheme.colorScheme.error, androidx.compose.material.icons.Icons.Default.PersonOff)
-        result.contains("NOT ENROLLED") -> Pair(MaterialTheme.colorScheme.onSurfaceVariant, androidx.compose.material.icons.Icons.Default.MicOff)
-        else -> Pair(MaterialTheme.colorScheme.error, androidx.compose.material.icons.Icons.Default.Error)
+    val (color: Color, icon: ImageVector) = when {
+        result.contains("VERIFIED OWNER") -> Pair<Color, ImageVector>(MaterialTheme.colorScheme.tertiary, Icons.Default.Check)
+        result.contains("LOW CONFIDENCE") -> Pair<Color, ImageVector>(MaterialTheme.colorScheme.secondary, Icons.Default.Warning)
+        result.contains("UNKNOWN SPEAKER") -> Pair<Color, ImageVector>(MaterialTheme.colorScheme.error, Icons.Default.Clear)
+        result.contains("NOT ENROLLED") -> Pair<Color, ImageVector>(MaterialTheme.colorScheme.onSurfaceVariant, Icons.Default.Info)
+        else -> Pair<Color, ImageVector>(MaterialTheme.colorScheme.error, Icons.Default.Warning)
     }
 
     Card(

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -327,42 +328,44 @@ class ChatPresenter(
     }
 
     private fun dispatchMessage(text: String) {
-        // Classify request sensitivity and check identity policy
-        val sensitivity = classifyRequestSensitivity(text)
-        val decision = checkIdentityPolicy(sensitivity, text)
-        
-        when (decision) {
-            is IdentityPolicyDecision.Deny -> {
-                val denyMsg = ChatMessage(
-                    id = generateMessageId(),
-                    role = "assistant",
-                    content = "I can't help with that: ${decision.reason}",
-                    isStreaming = false
-                )
-                _messages.value = _messages.value + denyMsg
-                return
-            }
-            is IdentityPolicyDecision.RequireStepUp -> {
-                // Store pending message and request step-up
-                val stepUpMsg = ChatMessage(
-                    id = generateMessageId(),
-                    role = "assistant",
-                    content = "This requires additional verification. Please authenticate on your device to proceed.",
-                    isStreaming = false
-                )
-                _messages.value = _messages.value + stepUpMsg
-                // TODO: Trigger step-up auth flow on Android
-                return
-            }
-            is IdentityPolicyDecision.AllowLimited -> {
-                // Allow but strip personal context
-                dispatchMessageWithContext(text, includePersonalContext = false)
-                return
-            }
-            is IdentityPolicyDecision.Allow -> {
-                // Full access
-                dispatchMessageWithContext(text, includePersonalContext = true)
-                return
+        presenterScope.launch {
+            // Classify request sensitivity and check identity policy
+            val sensitivity = classifyRequestSensitivity(text)
+            val decision = checkIdentityPolicy(sensitivity, text)
+            
+            when (decision) {
+                is IdentityPolicyDecision.Deny -> {
+                    val denyMsg = ChatMessage(
+                        id = generateMessageId(),
+                        role = "assistant",
+                        content = "I can't help with that: ${decision.reason}",
+                        isStreaming = false
+                    )
+                    _messages.value = _messages.value + denyMsg
+                    return@launch
+                }
+                is IdentityPolicyDecision.RequireStepUp -> {
+                    // Store pending message and request step-up
+                    val stepUpMsg = ChatMessage(
+                        id = generateMessageId(),
+                        role = "assistant",
+                        content = "This requires additional verification. Please authenticate on your device to proceed.",
+                        isStreaming = false
+                    )
+                    _messages.value = _messages.value + stepUpMsg
+                    // TODO: Trigger step-up auth flow on Android
+                    return@launch
+                }
+                is IdentityPolicyDecision.AllowLimited -> {
+                    // Allow but strip personal context
+                    dispatchMessageWithContext(text, includePersonalContext = false)
+                    return@launch
+                }
+                is IdentityPolicyDecision.Allow -> {
+                    // Full access
+                    dispatchMessageWithContext(text, includePersonalContext = true)
+                    return@launch
+                }
             }
         }
     }
@@ -396,8 +399,8 @@ class ChatPresenter(
         return ActionSensitivity.PUBLIC
     }
 
-    private fun checkIdentityPolicy(sensitivity: ActionSensitivity, actionName: String): IdentityPolicyDecision {
-        val currentState = _ownerIdentityStateSnapshot ?: voiceIdentityRepository.ownerIdentityState.value
+    private suspend fun checkIdentityPolicy(sensitivity: ActionSensitivity, actionName: String): IdentityPolicyDecision {
+        // We no longer need _ownerIdentityStateSnapshot for checking if we can just call the suspend function
         return voiceIdentityRepository.checkActionAccess(sensitivity, actionName)
     }
 

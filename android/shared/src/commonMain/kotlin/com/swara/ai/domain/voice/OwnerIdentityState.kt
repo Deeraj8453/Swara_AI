@@ -161,7 +161,7 @@ interface IdentityPolicyEngine {
 data class VerificationRequirement(
     val requiresVerifiedOwner: Boolean,
     val requiresStepUp: Boolean,
-    val allowedStates: Set<OwnerIdentityState>
+    val allowedStates: Set<kotlin.reflect.KClass<out OwnerIdentityState>>
 )
 
 // ─── Default Policy Implementation ─────────────────────────────────────────────
@@ -234,6 +234,7 @@ class DefaultIdentityPolicyEngine(
                     sessionId = "",
                     reason = "Critical action always requires step-up authentication"
                 )
+                else -> IdentityPolicyDecision.Deny("Unknown action sensitivity")
             }
 
             is OwnerIdentityState.LowConfidence -> when {
@@ -249,11 +250,8 @@ class DefaultIdentityPolicyEngine(
                     sessionId = "",
                     reason = "Sensitive action requires step-up with low confidence verification"
                 )
-                actionSensitivity == ActionSensitivity.CRITICAL -> IdentityPolicyDecision.RequireStepUp(
-                    action = actionName,
-                    sessionId = "",
-                    reason = "Critical action requires step-up authentication"
-                )
+                actionSensitivity == ActionSensitivity.CRITICAL -> IdentityPolicyDecision.Deny("Critical action denied for low confidence verification")
+                else -> IdentityPolicyDecision.Deny("Unknown action sensitivity")
             }
 
             is OwnerIdentityState.UnknownSpeaker -> when {
@@ -276,6 +274,8 @@ class DefaultIdentityPolicyEngine(
             is OwnerIdentityState.Denied -> IdentityPolicyDecision.Deny(identityState.reason)
 
             is OwnerIdentityState.Error -> IdentityPolicyDecision.Deny("Identity error: ${identityState.message}")
+            
+            else -> IdentityPolicyDecision.Deny("Unknown identity state")
         }
     }
 
@@ -316,6 +316,8 @@ class DefaultIdentityPolicyEngine(
             )
         }
     }
+
+
 
     // Helper extension for expiration checks
     private fun OwnerIdentityState.VerifiedOwner.isExpired(): Boolean = System.currentTimeMillis() > sessionExpiresAt

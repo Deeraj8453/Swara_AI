@@ -51,18 +51,18 @@ class KnowledgeVaultTool (
         return when (action) {
             "search" -> {
                 val query = args["query"] ?: return "Error: Missing 'query' parameter for search."
-                val results = memoryRepository.searchMemories(query)
-                if (results.isEmpty()) {
+                val resultList = memoryRepository.searchMemories(query).getOrNull() ?: emptyList()
+                if (resultList.isEmpty()) {
                     "No relevant memories found."
                 } else {
                     val sb = java.lang.StringBuilder("Retrieved memories:\n")
-                    results.forEach { sb.append("- ${it.content}\n") }
+                    resultList.forEach { sb.append("- ${it.content}\n") }
                     sb.toString()
                 }
             }
             "save" -> {
                 val content = args["content"] ?: return "Error: Missing 'content' parameter for save."
-                memoryRepository.saveMemory(content, MemoryType.SEMANTIC)
+                memoryRepository.createMemory(content = content, type = MemoryType.SEMANTIC.name)
                 "Successfully saved to Knowledge Vault."
             }
             else -> "Error: Unknown action '$action'."

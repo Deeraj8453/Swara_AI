@@ -13,9 +13,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.swara.ai.domain.auth.StepUpAuthState
 import com.swara.ai.domain.voice.*
-import com.swara.ai.presentation.util.ModifierExt
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.ArrowBack
 import kotlinx.coroutines.launch
-
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Add
 /**
  * VoiceIdentitySettingsScreen.kt
  *
@@ -29,6 +41,7 @@ fun VoiceIdentitySettingsScreen(
     viewModel: VoiceIdentityViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val status by viewModel.voiceIdentityStatus.collectAsState()
     val verificationState by viewModel.verificationState.collectAsState()
     val ownerIdentityState by viewModel.ownerIdentityState.collectAsState()
@@ -57,7 +70,7 @@ fun VoiceIdentitySettingsScreen(
         ) {
             IconButton(onClick = onNavigateBack) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = Icons.Filled.ArrowBack,
                     contentDescription = "Back"
                 )
             }
@@ -86,24 +99,29 @@ fun VoiceIdentitySettingsScreen(
         }
 
         // Actions based on enrollment state
+        val currentStatus = status
         when {
-            !isEnrolled && status is VoiceIdentityStatus.NotEnrolled -> {
+            !isEnrolled && currentStatus is VoiceIdentityStatus.NotEnrolled -> {
                 EnrollmentActionCard(
-                    onEnable = { navigateToEnrollment() },
+                    onEnable = { /* navigateToEnrollment() */ },
                     onLearnMore = { /* Show info dialog */ }
                 )
             }
             isEnrolled -> {
                 ManagementActionsCard(
-                    status = status as VoiceIdentityStatus.Enrolled,
-                    onReEnroll = { navigateToEnrollment() },
-                    onDisable = { viewModel.deleteVoiceIdentity() },
-                    onTestVerification = { navigateToVerificationTest() }
+                    status = currentStatus as VoiceIdentityStatus.Enrolled,
+                    onReEnroll = { /* navigateToEnrollment() */ },
+                    onDisable = { 
+                        coroutineScope.launch {
+                            viewModel.deleteVoiceIdentity() 
+                        }
+                    },
+                    onTestVerification = { /* navigateToVerificationTest() */ }
                 )
             }
-            status is VoiceIdentityStatus.Error -> {
+            currentStatus is VoiceIdentityStatus.Error -> {
                 ErrorStateCard(
-                    message = status.message,
+                    message = currentStatus.message,
                     onRetry = { viewModel.fetchStatus() }
                 )
             }
@@ -113,15 +131,6 @@ fun VoiceIdentitySettingsScreen(
 
         // Privacy & Information
         VoiceIdentityInfoCard()
-    }
-
-    // Navigation helpers (would use NavController in real app)
-    fun navigateToEnrollment() {
-        // navController.navigate("voice_enrollment")
-    }
-
-    fun navigateToVerificationTest() {
-        // navController.navigate("voice_verification_test")
     }
 }
 
@@ -187,69 +196,69 @@ fun OwnerIdentityStatusBadge(
     confidence: Float?
 ) {
     val (text, color, icon) = when {
-        isVerifying -> Pair("Verifying...", MaterialTheme.colorScheme.primary, androidx.compose.material.icons.Icons.Default.HourglassEmpty)
-        ownerIdentityState is OwnerIdentityState.VerifiedOwner -> Pair(
+        isVerifying -> Triple("Verifying...", MaterialTheme.colorScheme.primary, Icons.Filled.Refresh)
+        ownerIdentityState is OwnerIdentityState.VerifiedOwner -> Triple(
             "Verified Owner ✓ (${String.format("%.0f%%", (confidence ?: 1f) * 100)})",
             MaterialTheme.colorScheme.tertiary,
-            androidx.compose.material.icons.Icons.Default.VerifiedUser
+            Icons.Filled.Check
         )
-        ownerIdentityState is OwnerIdentityState.LowConfidence -> Pair(
+        ownerIdentityState is OwnerIdentityState.LowConfidence -> Triple(
             "Low Confidence ⚠ (${String.format("%.0f%%", (confidence ?: 0f) * 100)})",
             MaterialTheme.colorScheme.secondary,
-            androidx.compose.material.icons.Icons.Default.Warning
+            Icons.Filled.Warning
         )
-        ownerIdentityState is OwnerIdentityState.UnknownSpeaker -> Pair(
+        ownerIdentityState is OwnerIdentityState.UnknownSpeaker -> Triple(
             "Unknown Speaker ✗ (${String.format("%.0f%%", (confidence ?: 0f) * 100)})",
             MaterialTheme.colorScheme.error,
-            androidx.compose.material.icons.Icons.Default.PersonOff
+            Icons.Filled.Person
         )
-        ownerIdentityState is OwnerIdentityState.StepUpRequired -> Pair(
+        ownerIdentityState is OwnerIdentityState.StepUpRequired -> Triple(
             "Step-Up Required",
             MaterialTheme.colorScheme.secondary,
-            androidx.compose.material.icons.Icons.Default.Fingerprint
+            Icons.Filled.Lock
         )
-        ownerIdentityState is OwnerIdentityState.Authenticating -> Pair(
+        ownerIdentityState is OwnerIdentityState.Authenticating -> Triple(
             "Authenticating...",
             MaterialTheme.colorScheme.primary,
-            androidx.compose.material.icons.Icons.Default.HourglassEmpty
+            Icons.Filled.Refresh
         )
-        ownerIdentityState is OwnerIdentityState.Denied -> Pair(
+        ownerIdentityState is OwnerIdentityState.Denied -> Triple(
             "Denied",
             MaterialTheme.colorScheme.error,
-            androidx.compose.material.icons.Icons.Default.Block
+            Icons.Filled.Clear
         )
-        ownerIdentityState is OwnerIdentityState.Error -> Pair(
+        ownerIdentityState is OwnerIdentityState.Error -> Triple(
             "Error",
             MaterialTheme.colorScheme.error,
-            androidx.compose.material.icons.Icons.Default.Error
+            Icons.Filled.Warning
         )
-        ownerIdentityState is OwnerIdentityState.EnrollmentRequired -> Pair(
+        ownerIdentityState is OwnerIdentityState.EnrollmentRequired -> Triple(
             "Enrollment Required",
             MaterialTheme.colorScheme.onSurfaceVariant,
-            androidx.compose.material.icons.Icons.Default.Mic
+            Icons.Filled.Add
         )
-        ownerIdentityState is OwnerIdentityState.Enrolling -> Pair(
+        ownerIdentityState is OwnerIdentityState.Enrolling -> Triple(
             "Enrolling...",
             MaterialTheme.colorScheme.primary,
-            androidx.compose.material.icons.Icons.Default.HourglassEmpty
+            Icons.Filled.Refresh
         )
-        ownerIdentityState is OwnerIdentityState.Unenrolled -> Pair(
+        ownerIdentityState is OwnerIdentityState.Unenrolled -> Triple(
             "Not Enrolled",
             MaterialTheme.colorScheme.onSurfaceVariant,
-            androidx.compose.material.icons.Icons.Default.MicOff
+            Icons.Filled.Clear
         )
-        ownerIdentityState is OwnerIdentityState.Verifying -> Pair(
+        ownerIdentityState is OwnerIdentityState.Verifying -> Triple(
             "Verifying...",
             MaterialTheme.colorScheme.primary,
-            androidx.compose.material.icons.Icons.Default.HourglassEmpty
+            Icons.Filled.Refresh
         )
-        else -> Pair("Unknown", MaterialTheme.colorScheme.onSurfaceVariant, androidx.compose.material.icons.Icons.Default.Help)
+        else -> Triple("Unknown", MaterialTheme.colorScheme.onSurfaceVariant, Icons.Filled.Info)
     }
 
     Row(
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .background(color.copy(alpha = 0.15f), androidx.compose.ui.graphics.CornerRadius(16.dp)),
+            .background(color.copy(alpha = 0.15f), RoundedCornerShape(16.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -437,7 +446,7 @@ fun EnrollmentActionCard(onEnable: () -> Unit, onLearnMore: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Mic,
+                imageVector = Icons.Default.Person,
                 contentDescription = "Voice",
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.primary
@@ -525,7 +534,7 @@ fun ManagementActionsCard(
                 }
                 TextButton(
                     onClick = onDisable,
-                    colors = TextButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
@@ -549,7 +558,7 @@ fun ErrorStateCard(message: String, onRetry: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Error,
+                imageVector = Icons.Filled.Warning,
                 contentDescription = "Error",
                 modifier = Modifier.size(48.dp),
                 tint = MaterialTheme.colorScheme.error
@@ -579,7 +588,7 @@ fun VoiceIdentityInfoCard() {
             Spacer(modifier = Modifier.height(12.dp))
             
             InfoRow(
-                icon = androidx.compose.material.icons.Icons.Default.Security,
+                icon = Icons.Filled.Lock,
                 title = "Secure by Design",
                 description = "Voice embeddings are encrypted on-device using Android Keystore. Raw audio is never stored."
             )
@@ -588,7 +597,7 @@ fun VoiceIdentityInfoCard() {
             Spacer(modifier = Modifier.height(12.dp))
             
             InfoRow(
-                icon = androidx.compose.material.icons.Icons.Default.PrivacyTip,
+                icon = Icons.Filled.Info,
                 title = "Privacy First",
                 description = "Enrollment is opt-in only. You can disable and delete your voice identity at any time."
             )
@@ -597,7 +606,7 @@ fun VoiceIdentityInfoCard() {
             Spacer(modifier = Modifier.height(12.dp))
             
             InfoRow(
-                icon = androidx.compose.material.icons.Icons.Default.VerifiedUser,
+                icon = Icons.Filled.Check,
                 title = "Step-Up Authentication",
                 description = "For sensitive actions, device biometric authentication is required even when voice is verified."
             )
@@ -606,7 +615,7 @@ fun VoiceIdentityInfoCard() {
             Spacer(modifier = Modifier.height(12.dp))
             
             InfoRow(
-                icon = androidx.compose.material.icons.Icons.Default.PersonOff,
+                icon = Icons.Filled.Person,
                 title = "Unknown Speaker Protection",
                 description = "When an unknown speaker is detected, only generic interactions are allowed. Private data requires verification."
             )
@@ -615,7 +624,7 @@ fun VoiceIdentityInfoCard() {
             Spacer(modifier = Modifier.height(12.dp))
             
             InfoRow(
-                icon = androidx.compose.material.icons.Icons.Default.Shield,
+                icon = Icons.Filled.Lock,
                 title = "Anti-Spoofing (Future)",
                 description = "Voice liveness detection will be added to prevent replay/recording attacks. Currently requires step-up for sensitive actions."
             )
@@ -624,7 +633,7 @@ fun VoiceIdentityInfoCard() {
 }
 
 @Composable
-fun InfoRow(icon: androidx.compose.material.icons.filled.ImageVector, title: String, description: String) {
+fun InfoRow(icon: ImageVector, title: String, description: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top

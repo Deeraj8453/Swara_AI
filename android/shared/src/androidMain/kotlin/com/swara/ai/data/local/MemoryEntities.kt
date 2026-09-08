@@ -135,7 +135,7 @@ data class SyncQueueEntity(
     val userId: Long = 0,
     val operationType: SyncOperationType = SyncOperationType.CREATE_MEMORY,
     val entityId: Long = 0,           // Local entity ID (or 0 for CREATE)
-    val serverId: String? = null,     // Server entity ID (for updates/deletes)
+    var serverId: String? = null,     // Server entity ID (for updates/deletes)
     /** Serialized operation payload (JSON) */
     val payload: String = "",
     /** Current status: 0=PENDING, 1=IN_PROGRESS, 2=COMPLETED, 3=FAILED, 4=CANCELLED */
@@ -153,7 +153,7 @@ data class SyncQueueEntity(
     /** Idempotency key for deduplication */
     val idempotencyKey: String = "",
     /** Server response (if any) */
-    val serverResponse: String? = null
+    var serverResponse: String? = null
 )
 
 /** Sync metadata for tracking last sync state */

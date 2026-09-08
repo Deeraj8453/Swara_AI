@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -198,7 +199,7 @@ class VoiceIdentityViewModel(
     // ─── Data Classes ────────────────────────────────────────────────────────
 
     sealed interface EnrollmentProgress {
-        data class Idle : EnrollmentProgress
+        object Idle : EnrollmentProgress
         data class InProgress(
             val samplesCollected: Int,
             val samplesRequired: Int,
@@ -206,7 +207,7 @@ class VoiceIdentityViewModel(
         ) : EnrollmentProgress
         data class Completed(val status: VoiceIdentityStatus.Enrolled) : EnrollmentProgress
         data class Failed(val message: String) : EnrollmentProgress
-        data class Cancelled : EnrollmentProgress
+        object Cancelled : EnrollmentProgress
 
         companion object {
             fun from(enrollment: EnrollmentState, status: VoiceIdentityStatus): EnrollmentProgress {
