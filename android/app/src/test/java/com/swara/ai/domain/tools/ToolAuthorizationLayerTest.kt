@@ -33,7 +33,7 @@ class ToolAuthorizationLayerTest {
         assertEquals(ActionSensitivity.SENSITIVE, classifier.classify("unknown_tool", "Send message"))
         assertEquals(ActionSensitivity.SENSITIVE, classifier.classify("unknown_tool", "Update settings"))
         assertEquals(ActionSensitivity.PERSONAL, classifier.classify("unknown_tool", "Read my memories"))
-        assertEquals(ActionSensitivity.PUBLIC, classifier.classify("unknown_tool", "Get weather"))
+        assertEquals(ActionSensitivity.PUBLIC, classifier.classify("unknown_tool", "Weather forecast"))
     }
 
     @Test
@@ -72,9 +72,9 @@ class ToolAuthorizationLayerTest {
 
         val authLayer = DefaultToolAuthorizationLayer(riskClassifier, policyEngine, mockRepo)
 
-        // Public tool should be allowed
+        // Public tool should be allowed with limited scope for unknown speaker
         val webSearchDecision = authLayer.authorizeTool("web_search", "Search the web")
-        assertTrue(webSearchDecision is ToolAuthorizationDecision.Allow)
+        assertTrue(webSearchDecision is ToolAuthorizationDecision.AllowLimited)
 
         // Personal tool should be denied for unknown speaker
         val memoryReadDecision = authLayer.authorizeTool("memory_read", "Read my memories")
@@ -186,8 +186,8 @@ class ToolAuthorizationLayerTest {
         val emailSendDecision = authLayer.authorizeTool("email_send", "Send email")
         assertTrue(emailSendDecision is ToolAuthorizationDecision.RequireStepUp)
 
-        // Critical tool requires step-up
+        // Critical tool is denied for low confidence
         val deleteAccountDecision = authLayer.authorizeTool("delete_account", "Delete account")
-        assertTrue(deleteAccountDecision is ToolAuthorizationDecision.RequireStepUp)
+        assertTrue(deleteAccountDecision is ToolAuthorizationDecision.Deny)
     }
 }

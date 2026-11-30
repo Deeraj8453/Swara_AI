@@ -76,8 +76,8 @@ class SyncRepositoryImplTest {
 
     @After
     fun tearDown() {
-        syncRepo.shutdown()
-        db.close()
+        if (::syncRepo.isInitialized) syncRepo.shutdown()
+        if (::db.isInitialized) db.close()
         Dispatchers.resetMain()
     }
 

@@ -58,7 +58,7 @@ class LocalMemoryRepositoryImplTest {
 
     @After
     fun tearDown() {
-        db.close()
+        if (::db.isInitialized) db.close()
         Dispatchers.resetMain()
     }
 

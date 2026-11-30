@@ -153,7 +153,7 @@ class ConnectivityMonitor(private val context: Context) {
     }
 
     fun stop() {
-        connectivityManager.unregisterNetworkCallback(networkCallback)
+        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
     }
 }
 

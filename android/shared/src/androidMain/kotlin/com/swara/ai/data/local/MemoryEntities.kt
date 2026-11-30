@@ -101,7 +101,8 @@ data class DeviceEntity(
     val revokedAt: Long = 0,
     val syncStatus: Int = 0,
     val lastSyncAttempt: Long = 0,
-    val syncRetryCount: Int = 0
+    val syncRetryCount: Int = 0,
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 /** Sync operation type for the queue */

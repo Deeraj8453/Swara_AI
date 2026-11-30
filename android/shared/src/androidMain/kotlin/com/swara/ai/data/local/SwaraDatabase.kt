@@ -38,7 +38,7 @@ import com.swara.ai.domain.audit.AuditEventEntity
         AiResponseCacheEntity::class,
         AuditEventEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class SwaraDatabase : RoomDatabase() {
