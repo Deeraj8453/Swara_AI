@@ -69,7 +69,7 @@ val appModule = module {
     viewModel { SplashViewModel(authRepository = get()) }
     viewModel { HistoryViewModel(conversationRepository = get()) }
     viewModel { MemoryViewModel(memoryRepository = get()) }
-    viewModel { VoiceIdentityViewModel(voiceIdentityRepository = get()) }
+    viewModel { VoiceIdentityViewModel(voiceIdentityRepository = get(), stepUpAuthManager = get()) }
     viewModel { DeviceViewModel(deviceRepository = get()) }
     viewModel {
         SettingsViewModel(
@@ -148,10 +148,7 @@ val appModule = module {
         AndroidDeviceLockListener(androidContext())
     }
     single<VoiceIdentityAuditLogger> {
-        AndroidVoiceIdentityAuditLogger(
-            context = androidContext(),
-            auditLogger = get()
-        )
+        AndroidVoiceIdentityAuditLogger(context = androidContext())
     }
 
     // ── Security & Core ───────────────────────────────────────────────────────
