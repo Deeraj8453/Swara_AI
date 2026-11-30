@@ -50,6 +50,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import org.json.JSONObject
 import okhttp3.MediaType.Companion.toMediaType
@@ -146,10 +147,12 @@ class ConnectivityMonitor(private val context: Context) {
     }
 
     fun start() {
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
-        connectivityManager.registerNetworkCallback(request, networkCallback)
+        runCatching {
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivityManager.registerNetworkCallback(request, networkCallback)
+        }
     }
 
     fun stop() {
@@ -210,6 +213,7 @@ class SyncRepositoryImpl(
                 .onEach { count ->
                     _syncStatus.update { it.copy(pendingCount = count) }
                 }
+                .catch { /* DB closed or scope shutting down */ }
                 .launchIn(scope)
         }
 
@@ -270,29 +274,29 @@ class SyncRepositoryImpl(
 
     override fun sync(): kotlinx.coroutines.flow.Flow<SyncState> {
         scope.launch {
-            if (isSyncing.getAndSet(true)) {
-                _syncState.value = SyncState.Queued(syncQueueDao.countPending(getCurrentUserId() ?: 0))
-                return@launch
-            }
-
-            if (!checkAuthAndUser()) {
-                isSyncing.set(false)
-                _syncState.value = SyncState.Error("Not authenticated", false)
-                return@launch
-            }
-
-            val userId = getCurrentUserId() ?: return@launch
-            val userEmail = getCurrentUserEmail() ?: return@launch
-
-            if (connectivityMonitor.connectivityState.value != ConnectivityState.Online) {
-                isSyncing.set(false)
-                _syncState.value = SyncState.WaitingForNetwork()
-                return@launch
-            }
-
-            cancelToken.set(false)
-
             try {
+                if (isSyncing.getAndSet(true)) {
+                    _syncState.value = SyncState.Queued(syncQueueDao.countPending(getCurrentUserId() ?: 0))
+                    return@launch
+                }
+
+                if (!checkAuthAndUser()) {
+                    isSyncing.set(false)
+                    _syncState.value = SyncState.Error("Not authenticated", false)
+                    return@launch
+                }
+
+                val userId = getCurrentUserId() ?: return@launch
+                val userEmail = getCurrentUserEmail() ?: return@launch
+
+                if (connectivityMonitor.connectivityState.value != ConnectivityState.Online) {
+                    isSyncing.set(false)
+                    _syncState.value = SyncState.WaitingForNetwork()
+                    return@launch
+                }
+
+                cancelToken.set(false)
+
                 // Process pending local operations
                 _syncState.value = SyncState.Queued(syncQueueDao.countPending(userId))
                 processPendingOperations(userId, userEmail)
@@ -317,6 +321,8 @@ class SyncRepositoryImpl(
                 // Update last sync time
                 val now = System.currentTimeMillis()
                 _syncState.value = SyncState.Success(syncedCount = 0, timestamp = now)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _syncState.value = SyncState.Error(e.message ?: "Sync failed", true)
             } finally {
@@ -760,9 +766,9 @@ class SyncRepositoryImpl(
     // ─── Cleanup ────────────────────────────────────────────────────────
 
     fun shutdown() {
-        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
-        connectivityJob?.cancel()
         connectivityMonitor.stop()
+        connectivityJob?.cancel()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         SyncWorker.cancelPeriodicSync()
     }
 }

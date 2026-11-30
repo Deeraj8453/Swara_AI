@@ -65,6 +65,7 @@ class LocalMemoryRepositoryImplTest {
 
     @After
     fun tearDown() {
+        testDispatcher.scheduler.advanceUntilIdle()
         if (::db.isInitialized) db.close()
         Dispatchers.resetMain()
     }
