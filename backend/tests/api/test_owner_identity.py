@@ -123,6 +123,9 @@ async def test_verified_owner_allowed_sensitive_action(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_cross_user_voice_profile_access_blocked(client: AsyncClient):
     """Test that user cannot access another user's voice profile."""
+    from src.api.deps import get_current_active_user
+    from src.main import app
+
     user_a = MagicMock()
     user_a.id = uuid.uuid4()
     user_a.email = "usera@example.com"
@@ -133,23 +136,22 @@ async def test_cross_user_voice_profile_access_blocked(client: AsyncClient):
     user_b.email = "userb@example.com"
     user_b.is_active = True
 
-    # User A tries to access their own voice identity - should work
-    with patch("src.api.endpoints.voice_identity.get_current_active_user", return_value=user_a):
+    try:
+        app.dependency_overrides[get_current_active_user] = lambda: user_a
         with patch("src.services.voice_identity.VoiceIdentityService.get_voice_identity", new_callable=AsyncMock) as mock_get:
             mock_get.return_value = None
             response = await client.get("/api/v1/voice-identity/status")
             assert response.status_code == 200
-            # Service should be called with user_a's ID
             mock_get.assert_called_once_with(user_a.id)
 
-    # User B tries to access their own voice identity - should work
-    with patch("src.api.endpoints.voice_identity.get_current_active_user", return_value=user_b):
+        app.dependency_overrides[get_current_active_user] = lambda: user_b
         with patch("src.services.voice_identity.VoiceIdentityService.get_voice_identity", new_callable=AsyncMock) as mock_get:
             mock_get.return_value = None
             response = await client.get("/api/v1/voice-identity/status")
             assert response.status_code == 200
-            # Service should be called with user_b's ID
             mock_get.assert_called_once_with(user_b.id)
+    finally:
+        app.dependency_overrides.pop(get_current_active_user, None)
 
 
 @pytest.mark.asyncio
@@ -225,10 +227,9 @@ async def test_public_action_allowed_without_verification(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_enrollment_requires_explicit_consent(client: AsyncClient):
+async def test_enrollment_requires_explicit_consent(unauthenticated_client: AsyncClient):
     """Test that enrollment cannot start without authenticated user."""
-    # No authentication
-    response = await client.post(
+    response = await unauthenticated_client.post(
         "/api/v1/voice-identity/enroll/start",
         json={"provider": "android_default"}
     )

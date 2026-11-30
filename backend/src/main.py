@@ -1,15 +1,24 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import logging
+import os
+from fastapi import FastAPI, Depends, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi_limiter.depends import RateLimiter as FastAPILimiter
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import Response
+
 from src.core.config import settings
 from src.api.routes import api_router
 from src.core.middleware import LoggingMiddleware
 from src.core.redis_client import redis_client
+from src.api.deps import get_current_superuser
+from src.models.user import User
 
-from fastapi_limiter.depends import RateLimiter as FastAPILimiter
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-from starlette.responses import Response
+logger = logging.getLogger("swara.main")
+
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
@@ -18,72 +27,88 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
-        # FIX: Added Content-Security-Policy header to mitigate XSS attacks on admin UI
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';"
         )
         return response
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
+    logger.info(
+        f"Starting {settings.PROJECT_NAME} v{settings.VERSION} "
+        f"(mode={settings.SWARA_MODE}, ai_configured={settings.is_ai_configured})"
+    )
     try:
         await redis_client.connect()
-        # Initialize Rate Limiter
         await FastAPILimiter.init(redis_client.client)
+        logger.info("Connected to Redis and initialized rate limiter")
     except Exception as e:
-        import logging
-        logging.warning(f"Failed to connect to Redis. Rate limiting disabled. Error: {e}")
+        logger.warning(f"Redis unavailable ({type(e).__name__}). Running with local fallback.")
         redis_client.client = None
     yield
-    # Shutdown
     await redis_client.disconnect()
+    logger.info("Shutdown complete")
+
 
 def create_app() -> FastAPI:
-    """
-    Application factory pattern for creating the FastAPI instance.
-    """
+    """Application factory pattern for creating the FastAPI instance."""
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
         openapi_url=f"{settings.API_V1_STR}/openapi.json",
-        description="Backend API for SWARA AI Voice Companion",
-        lifespan=lifespan
+        description="Backend API for SWARA AI Multilingual Voice Assistant",
+        lifespan=lifespan,
     )
 
-    # Set all CORS enabled origins - Lockdown for MVP
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost", "http://localhost:8080", "http://10.0.2.2"],  # Restricted origins
+        allow_origins=settings.cors_origins_list,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
-    
-    # Add custom structured logging and error handling middleware
+
     app.add_middleware(LoggingMiddleware)
-    
-    # Add Security Headers
     app.add_middleware(SecurityHeadersMiddleware)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": exc.errors()},
+        )
 
     app.include_router(api_router, prefix=settings.API_V1_STR)
 
-    from fastapi.responses import HTMLResponse
-    from fastapi import Depends
-    from src.api.deps import get_current_superuser
-    from src.models.user import User
-    import os
+    static_dir = os.path.join(os.path.dirname(__file__), "static")
+    if os.path.isdir(static_dir):
+        app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
-    # FIX: Admin HTML route now requires superuser authentication.
-    # Previously it was completely unprotected.
+    @app.get("/", include_in_schema=False)
+    async def root_app():
+        index_path = os.path.join(static_dir, "index.html")
+        if os.path.isfile(index_path):
+            return FileResponse(index_path)
+        return JSONResponse({"name": settings.PROJECT_NAME, "mode": settings.SWARA_MODE, "health": "/api/v1/health"})
+
+    @app.get("/health", tags=["health"])
+    async def root_health():
+        return {
+            "status": "ok",
+            "mode": settings.SWARA_MODE,
+            "ai_provider_configured": settings.is_ai_configured,
+        }
+
     @app.get("/admin", response_class=HTMLResponse, tags=["admin"])
     async def get_admin_dashboard(
-        current_user: User = Depends(get_current_superuser)
+        current_user: User = Depends(get_current_superuser),
     ):
         template_path = os.path.join(os.path.dirname(__file__), "api", "templates", "admin.html")
-        with open(template_path, "r") as f:
+        with open(template_path, "r", encoding="utf-8") as f:
             return f.read()
 
     return app
+
 
 app = create_app()

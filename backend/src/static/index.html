@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWARA AI — Voice-Only Assistant for Phone Owner (Mobile App Simulator)</title>
+  <link rel="icon" type="image/png" href="/static/logo.png" />
+  <link rel="apple-touch-icon" href="/static/logo.png" />
+  <link rel="stylesheet" href="/static/demo.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/logo.png" alt="SWARA AI Logo" class="logo-img" />
+      <div>
+        <h1>SWARA AI</h1>
+        <p class="tagline">Native Android App (<code>android/</code>) • Voice-Only ChatGPT + Siri/Alexa Experience • Phone Owner Lock</p>
+      </div>
+    </div>
+    <div class="status-group">
+      <span id="stateBadge" class="pill pill-ok">Ready</span>
+      <span id="healthBadge" class="pill pill-warn">Connecting...</span>
+      <span id="aiKeyBadge" class="pill pill-muted">Checking AI key...</span>
+      <span id="wsBadge" class="pill pill-muted">WS: Offline</span>
+    </div>
+  </header>
+
+  <div id="keyBanner" class="notice-banner hidden"></div>
+
+  <main class="layout">
+    <!-- Left Column: Phone Frame Running SWARA Voice-Only Mode -->
+    <section class="panel phone-panel">
+      <div class="phone-notch">
+        <span>📱 Android App Voice Simulator</span>
+        <span id="ownerStatusChip" class="owner-chip owner-ok">🔒 Owner Lock: Active</span>
+      </div>
+
+      <!-- Owner-Only Security Control -->
+      <div class="owner-controls">
+        <label class="toggle-label">
+          <input type="checkbox" id="ownerLockToggle" checked />
+          <strong>Only Phone Owner Can Talk</strong>
+        </label>
+        <div class="speaker-switch" role="group" aria-label="Simulate Speaker Identity">
+          <button id="speakerOwnerBtn" class="spk-btn active">Verified Owner</button>
+          <button id="speakerStrangerBtn" class="spk-btn">Test Stranger</button>
+          <button id="enrollVoiceBtn" class="btn btn-secondary btn-sm">Enroll Voiceprint</button>
+        </div>
+      </div>
+
+      <!-- Language Selector -->
+      <div class="lang-switch" role="group" aria-label="Language Selector">
+        <button class="lang-btn active" data-lang="en-US">English</button>
+        <button class="lang-btn" data-lang="kn-IN">ಕನ್ನಡ</button>
+        <button class="lang-btn" data-lang="hi-IN">हिन्दी</button>
+        <button class="lang-btn" data-lang="ta-IN">தமிழ்</button>
+        <button class="lang-btn" data-lang="te-IN">తెలుగు</button>
+        <button class="lang-btn" data-lang="ml-IN">മലയാളം</button>
+      </div>
+
+      <!-- Siri / ChatGPT Voice Mode Animated Orb -->
+      <div id="voiceOrbWrap" class="orb-stage">
+        <button id="voiceOrbBtn" class="voice-orb" title="Tap to speak with SWARA AI">
+          <span id="orbIcon" class="orb-icon">🎤</span>
+        </button>
+        <div id="orbStatusText" class="orb-status">Tap Orb &amp; Speak — Phone Owner Only</div>
+        <div class="orb-subcontrols">
+          <label class="toggle-label">
+            <input type="checkbox" id="voiceLoopToggle" checked />
+            Hands-Free Voice Loop (Siri/Alexa)
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="ttsToggle" checked />
+            Speak Replies
+          </label>
+          <button id="stopSpeakBtn" class="btn btn-ghost btn-sm hidden">⏹ Stop</button>
+          <button id="toggleKeyboardBtn" class="btn btn-ghost btn-sm">⌨ Type</button>
+        </div>
+      </div>
+
+      <div id="voiceHint" class="voice-hint"></div>
+
+      <!-- Spoken Transcript & AI Response Captions -->
+      <div id="messages" class="messages"></div>
+
+      <!-- Sample Voice Phrases (for quick mic-free testing) -->
+      <div class="quick-prompts">
+        <button class="chip" data-lang="kn-IN" data-prompt="Naale 10 AM ge electricity bill pay maadoke remind maadu">Kanglish: Electricity bill @ 10 AM</button>
+        <button class="chip" data-lang="en-US" data-prompt="What are my reminders?">What are my reminders?</button>
+        <button class="chip" data-lang="en-US" data-prompt="Change that reminder to 11 AM">Change reminder to 11 AM</button>
+        <button class="chip" data-lang="ta-IN" data-prompt="Translate 'Good morning' into Tamil.">Translate 'Good morning' -> Tamil</button>
+        <button class="chip" data-lang="kn-IN" data-prompt="ನಾಳೆ ಬೆಳಿಗ್ಗೆ 7 ಗಂಟೆಗೆ ನನಗೆ ನೆನಪಿಸು.">ಕನ್ನಡ: ನಾಳೆ 7 AM ರಿಮೈಂಡರ್</button>
+        <button class="chip" data-lang="hi-IN" data-prompt="मुझे कल सुबह सात बजे याद दिलाना।">हिंदी: कल सुबह 7 बजे</button>
+        <button class="chip" data-lang="en-US" data-prompt="Create a note: project meeting at 5 PM.">EN: Save meeting note</button>
+        <button class="chip" data-lang="kn-IN" data-prompt="Explain artificial intelligence in simple Kannada.">LLM Q&amp;A (Key-Not-Set Check)</button>
+      </div>
+
+      <!-- Optional Fallback Keyboard Composer (collapsed by default for voice-only UX) -->
+      <div id="composerBox" class="composer hidden">
+        <button id="micBtn" class="btn btn-mic" title="Tap to speak">🎤 Speak</button>
+        <input
+          id="promptInput"
+          type="text"
+          placeholder="Optional keyboard fallback..."
+          autocomplete="off"
+        />
+        <button id="sendBtn" class="btn btn-primary">Send</button>
+      </div>
+
+      <!-- Session & Optional Login Drawer -->
+      <div class="auth-bar" id="authBar">
+        <div id="authStatusText" class="auth-text">Starting demo owner session...</div>
+        <div class="auth-actions">
+          <button id="demoBtn" class="btn btn-primary btn-sm">New Demo Session</button>
+          <button id="toggleAuthModalBtn" class="btn btn-ghost btn-sm">Sign In / Register</button>
+        </div>
+      </div>
+
+      <div id="authCard" class="auth-card hidden">
+        <div class="auth-fields">
+          <input type="text" id="authName" placeholder="Full name (for register)" />
+          <input type="email" id="authEmail" placeholder="Email (e.g. user@example.com)" />
+          <input type="password" id="authPassword" placeholder="Password (min 6 chars)" />
+        </div>
+        <div class="auth-buttons">
+          <button id="loginBtn" class="btn btn-primary btn-sm">Sign In</button>
+          <button id="registerBtn" class="btn btn-secondary btn-sm">Register &amp; Sign In</button>
+          <button id="closeAuthBtn" class="btn btn-ghost btn-sm">Close</button>
+        </div>
+        <div id="authError" class="error-text"></div>
+      </div>
+    </section>
+
+    <!-- Right Column: Synced Mobile Data & Android Architecture Info -->
+    <section class="panel workspace-panel">
+      <div class="app-callout">
+        <h3>📱 Primary Product: Native Android Voice App</h3>
+        <p>
+          Your Android app in <code>android/</code> features a glowing <strong>Siri-like Voice Orb</strong>, continuous <strong>Hands-Free Voice Loop</strong>, Android <code>SpeechRecognizer</code>/<code>TextToSpeech</code> across 6 Indian languages, and <strong>Owner-Only Voice Lock</strong> via <code>/api/v1/voice-identity/*</code>. This Docker port <code>8000</code> console lets you talk to that exact backend right in Chrome/Edge.
+        </p>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="reminders">Reminders (<span id="countReminders">0</span>)</button>
+        <button class="tab-btn" data-tab="todos">Tasks (<span id="countTodos">0</span>)</button>
+        <button class="tab-btn" data-tab="notes">Notes (<span id="countNotes">0</span>)</button>
+        <button class="tab-btn" data-tab="memories">Memory (<span id="countMemories">0</span>)</button>
+      </div>
+
+      <div id="tabContent" class="tab-content"></div>
+
+      <div class="quick-add">
+        <input id="quickAddTitle" type="text" placeholder="Quick add item to active tab..." />
+        <button id="quickAddBtn" class="btn btn-secondary btn-sm">+ Add</button>
+      </div>
+
+      <footer class="android-note">
+        <span><strong>Android Studio:</strong> Open <code>android/</code> directly (Emulator connects via <code>http://10.0.2.2:8000</code>).</span>
+        <a href="/docs" target="_blank" rel="noopener">OpenAPI Docs</a>
+      </footer>
+    </section>
+  </main>
+
+  <script src="/static/demo.js"></script>
+</body>
+</html>

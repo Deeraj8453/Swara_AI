@@ -280,3 +280,23 @@ cd android
 
 *Phase 9 completed: Owner Voice Identity & Personal Assistant Security*
 *All core security architecture implemented and tested.*
+
+---
+
+## Multilingual Voice Assistant Upgrade (Android + Backend + Infra)
+
+**What was built:**
+- **Backend Core, Migrations & Security**: Added `SWARA_MODE=demo|production` configuration validation, Alembic initial schema migration (`0001_initial_schema`), full CRUD APIs for Notes/Todos/Reminders (`/api/v1/productivity/*`) with idempotency keys, `/api/v1/users/me` PATCH/DELETE, `/api/v1/health` + `/ready`, user-bound `Fernet` voice embedding encryption + Redis enrollment sessions, per-user FAISS vector isolation, and authenticated payment confirmation/step-up guards returning HTTP `501` when no gateway is configured.
+- **Multilingual Assistant (`en`, `hi`, `kn`)**: Implemented script-aware language detection (`LanguageDetector`), timezone-aware multilingual date/time parsing & `IntentEngine` execution (`CREATE_REMINDER`, `CREATE_NOTE`, `CREATE_TASK`, `GET_TASKS`, `GET_NOTES`, `COMPLETE_TASK`, memory save/recall with secret blocking, time/date, help), WebSocket text/binary frame support + `ping`/`pong` + `action_result` events, and HTTP fallback `POST /api/v1/chat/message`.
+- **Android Client & Reminders**: Fixed Koin DI circular dependencies and repository class mismatches, fixed OkHttp GET request body crashes and JSON response mappings, updated `AndroidVoiceEngine`/`AndroidSpeechToTextEngine`/`AndroidTextToSpeechEngine` to pass `kn-IN`/`hi-IN`/`en-US` properly on the Main looper with missing voice-pack/error reporting, added Room v7 `ReminderEntity`/`ProductivityRepository` + `AndroidReminderScheduler` (`AlarmManager` + `WorkManager` + `ReminderBootReceiver`), upgraded Home/Login/Register/Chat/Settings/Profile/Memory/Device/VoiceIdentity screens, and added dedicated `NotesScreen`, `TasksScreen`, and `RemindersScreen`.
+- **Verification**: Ran backend `alembic upgrade head` against SQLite and executed the full pytest suite (`pytest backend\tests\`). Android Gradle tests and Docker Compose commands are documented in `README.md` for environments where JDK 17 / Android SDK / Docker Desktop are installed.
+
+---
+
+## Voice-Only Mobile Experience, Owner Voice Lock & Evaluator Simulator
+
+**What was built:**
+- **Voice-Only Loop & Owner-Only Voice Lock (Android & Backend)**: Added `SiriVoiceOrbSection`, continuous hands-free Voice Loop (`handsFreeVoiceLoop`), and owner-lock enforcement (`ownerVoiceLockEnabled`) in `ChatPresenter.kt`/`ChatScreen.kt` (refusing unknown speakers when enrolled) alongside `owner_only_lock`, `speaker_verified`, and `voice_sample_base64` verification (`OWNER_VOICE_LOCKED`) in `backend/src/api/endpoints/chat.py`.
+- **6 Languages, Code-Switching, Follow-Up Updates & Offline Translation**: Expanded `LanguageDetector` and `IntentEngine` to support `en`, `hi`, `kn`, `ta`, `te`, `ml` plus romanized Indian code-switching (`Naale 10 AM ge electricity bill pay maadoke remind maadu`), follow-up reminder rescheduling (`UPDATE_REMINDER`), and an offline 6-language phrasebook (`TRANSLATE_TEXT`).
+- **Mobile Simulator Backend Console (`GET /` on port `8000`)**: Updated `backend/src/static/index.html`, `demo.css`, and `demo.js` (strict CSP `script-src 'self'` compatible) into a phone-framed Voice Orb simulator with Owner Voice Lock controls, `/api/v1/voice-identity/enroll/*` enrollment, and `POST /api/v1/auth/demo-session` (`SWARA_MODE=demo` only; returns HTTP `403` in `production` mode).
+- **How to verify**: Follow `README.md` (`docker compose up --build` and open `http://localhost:8000`, or run `pytest backend/tests/ -v`).

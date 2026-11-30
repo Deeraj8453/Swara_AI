@@ -22,21 +22,20 @@ FROM python:3.12-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# Non-root user for security
 RUN groupadd -r swara && useradd -r -g swara -d /app -s /sbin/nologin swara
 
 WORKDIR /app
 
-# Copy installed packages from builder
 COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
-# Copy source
+COPY alembic.ini .
+COPY alembic/ ./alembic/
 COPY src/ ./src/
 
 RUN chown -R swara:swara /app
 USER swara
 
-# FIX: Removed --reload (dev-only). Uses 4 workers for production.
-# Override WORKERS env var in docker-compose for tuning.
-CMD ["sh", "-c", "uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers ${WORKERS:-4}"]
+EXPOSE 8000
+
+CMD ["sh", "-c", "alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers ${WORKERS:-1}"]

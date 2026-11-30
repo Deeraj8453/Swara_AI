@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_db
 from src.api.ws_auth import get_ws_user_email
-from src.ai.gemini_provider import GeminiProvider
+from src.ai.gemini_provider import GeminiProvider, AIConfigurationError
 from src.ai.conversation_manager import ConversationManager
 from src.core.redis_client import redis_client
 
@@ -35,8 +35,8 @@ async def interview_endpoint(
     provider = GeminiProvider()
     manager = ConversationManager()
 
-    # Load or initialize history from Redis
-    raw = await redis_client.client.get(redis_key)
+    # Load or initialize history from Redis (safe when Redis unavailable)
+    raw = await redis_client.get(redis_key)
     if raw:
         history = json.loads(raw)
         is_new_session = False
@@ -49,6 +49,16 @@ async def interview_endpoint(
         "Ask one technical question at a time. Wait for the answer. "
         "Then evaluate it, give constructive feedback, and ask the next question."
     )
+
+    if not provider.is_configured:
+        await websocket.send_text(
+            json.dumps({
+                "type": "error",
+                "content": "Interview mode requires GEMINI_API_KEY to be configured.",
+            })
+        )
+        await websocket.close(code=1008, reason="AI provider not configured")
+        return
 
     # ── New session: send opening question ───────────────────────────────────
     if is_new_session:
@@ -94,8 +104,8 @@ async def interview_endpoint(
                     history.append({"role": "user", "content": user_text})
                     history.append({"role": "assistant", "content": full_response})
 
-                    # Persist updated history to Redis (FIXED: was ephemeral in-process dict)
-                    await redis_client.client.setex(
+                    # Persist updated history to Redis
+                    await redis_client.setex(
                         redis_key, INTERVIEW_SESSION_TTL, json.dumps(history)
                     )
                     await websocket.send_text(json.dumps({"type": "message_end"}))

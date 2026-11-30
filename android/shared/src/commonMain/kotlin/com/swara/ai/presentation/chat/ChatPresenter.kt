@@ -7,13 +7,13 @@ import com.swara.ai.domain.repository.ChatMemoryRepository
 import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.domain.repository.StreamChunk
 import com.swara.ai.domain.repository.StreamingChatRepository
-import com.swara.ai.domain.voice.VoiceEngine
-import com.swara.ai.domain.voice.VoiceState
-import com.swara.ai.domain.voice.VerificationState
-import com.swara.ai.domain.voice.VoiceIdentityRepository
-import com.swara.ai.domain.voice.OwnerIdentityState
-import com.swara.ai.domain.voice.IdentityPolicyDecision
 import com.swara.ai.domain.voice.ActionSensitivity
+import com.swara.ai.domain.voice.IdentityPolicyDecision
+import com.swara.ai.domain.voice.OwnerIdentityState
+import com.swara.ai.domain.voice.VerificationState
+import com.swara.ai.domain.voice.VoiceEngine
+import com.swara.ai.domain.voice.VoiceIdentityRepository
+import com.swara.ai.domain.voice.VoiceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,9 +29,8 @@ import kotlinx.coroutines.launch
 /**
  * ChatPresenter.kt
  *
- * Platform-independent presenter containing all Chat business logic.
- * Both Android (via ChatViewModel wrapper) and iOS (directly) use this.
- *
+ * Platform-independent presenter containing all Chat & Voice assistant logic.
+ * Supports multilingual Kannada (kn-IN), Hindi (hi-IN), and English (en-US) interaction.
  * No android.* imports. No androidx.* imports.
  */
 class ChatPresenter(
@@ -43,12 +41,11 @@ class ChatPresenter(
     private val voiceEngine: VoiceEngine,
     private val streamingChatRepository: StreamingChatRepository,
     private val voiceIdentityRepository: VoiceIdentityRepository,
-    scope: CoroutineScope? = null
+    scope: CoroutineScope? = null,
+    private val onActionResult: ((intent: String, actionJson: String) -> Unit)? = null,
+    private val onLanguageSelected: ((languageTag: String) -> Unit)? = null
 ) {
-    /** The coroutine scope. Android passes viewModelScope; iOS provides its own. */
     private val presenterScope: CoroutineScope = scope ?: CoroutineScope(SupervisorJob())
-
-    // ── Exposed state ─────────────────────────────────────────────────────────
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -62,6 +59,20 @@ class ChatPresenter(
     private val _partialTranscript = MutableStateFlow("")
     val partialTranscript: StateFlow<String> = _partialTranscript.asStateFlow()
 
+    private val _voiceError = MutableStateFlow<String?>(null)
+    val voiceError: StateFlow<String?> = _voiceError.asStateFlow()
+
+    /** Siri / Alexa style continuous hands-free voice loop (re-listens after Swara finishes answering). */
+    private val _handsFreeVoiceLoop = MutableStateFlow(true)
+    val handsFreeVoiceLoop: StateFlow<Boolean> = _handsFreeVoiceLoop.asStateFlow()
+
+    /** Enforces phone-owner-only voice access once owner voice identity is enrolled. */
+    private val _ownerVoiceLockEnabled = MutableStateFlow(true)
+    val ownerVoiceLockEnabled: StateFlow<Boolean> = _ownerVoiceLockEnabled.asStateFlow()
+
+    private var activeVoiceConversation = false
+    private var userRequestedStop = false
+
     val preferredLanguage: StateFlow<String> = settingsRepository.getPreferredLanguage()
         .stateIn(presenterScope, SharingStarted.WhileSubscribed(5000), "en-US")
 
@@ -73,19 +84,14 @@ class ChatPresenter(
 
     val availablePersonas: List<Persona> = personaEngine.personas
 
-    // Voice Identity state
     val voiceIdentityStatus: StateFlow<com.swara.ai.domain.voice.VoiceIdentityStatus> = voiceIdentityRepository.voiceIdentityStatus
     val verificationState: StateFlow<VerificationState> = voiceIdentityRepository.verificationState
-    
-    /** Unified owner identity state machine - single source of truth */
     val ownerIdentityState: StateFlow<OwnerIdentityState> = voiceIdentityRepository.ownerIdentityState
 
-    /** Whether the owner is verified with high confidence */
     val isVoiceVerified: StateFlow<Boolean> = ownerIdentityState.map { state ->
         state is OwnerIdentityState.VerifiedOwner
     }.stateIn(presenterScope, SharingStarted.WhileSubscribed(5000), false)
 
-    /** Current identity mode for UI: PUBLIC (limited) vs OWNER (full access) */
     val identityMode: StateFlow<IdentityMode> = ownerIdentityState.map { state ->
         when (state) {
             is OwnerIdentityState.VerifiedOwner -> IdentityMode.OWNER
@@ -95,11 +101,9 @@ class ChatPresenter(
             is OwnerIdentityState.Authenticating -> IdentityMode.STEP_UP_REQUIRED
             is OwnerIdentityState.Denied -> IdentityMode.DENIED
             is OwnerIdentityState.Error -> IdentityMode.ERROR
-            else -> IdentityMode.PUBLIC // Unenrolled, Enrolling, Verifying
+            else -> IdentityMode.PUBLIC
         }
     }.stateIn(presenterScope, SharingStarted.WhileSubscribed(5000), IdentityMode.PUBLIC)
-
-    // ── Private state ─────────────────────────────────────────────────────────
 
     private val sessionId: String = generateSessionId()
     private var streamJob: Job? = null
@@ -107,14 +111,19 @@ class ChatPresenter(
     private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
 
+    private var _ownerIdentityStateSnapshot: OwnerIdentityState? = null
+        private set
+
     init {
         observeVoiceEngine()
-        observeAgentEvents()
         observeConnectionState()
+        presenterScope.launch {
+            ownerIdentityState.collect { state ->
+                _ownerIdentityStateSnapshot = state
+            }
+        }
         streamingChatRepository.connect()
     }
-
-    // ── Public API ────────────────────────────────────────────────────────────
 
     fun onInputTextChanged(text: String) {
         _inputText.value = text
@@ -126,6 +135,40 @@ class ChatPresenter(
         }
     }
 
+    fun selectLanguage(langTag: String) {
+        _voiceError.value = null
+        presenterScope.launch {
+            settingsRepository.setPreferredLanguage(langTag)
+        }
+        onLanguageSelected?.invoke(langTag)
+    }
+
+    fun setHandsFreeVoiceLoop(enabled: Boolean) {
+        _handsFreeVoiceLoop.value = enabled
+        if (!enabled) activeVoiceConversation = false
+    }
+
+    fun setOwnerVoiceLock(enabled: Boolean) {
+        _ownerVoiceLockEnabled.value = enabled
+    }
+
+    fun clearVoiceError() {
+        _voiceError.value = null
+        if (_conversationState.value == ConversationState.ERROR) {
+            _conversationState.value = ConversationState.IDLE
+            voiceEngine.updateState(VoiceState.IDLE)
+        }
+    }
+
+    fun onMicrophonePermissionDenied() {
+        _voiceError.value = "Microphone permission was denied. Grant audio access in Android settings or type your message below."
+    }
+
+    fun sendQuickPrompt(text: String) {
+        if (text.isBlank()) return
+        dispatchMessage(text.trim())
+    }
+
     fun sendTextMessage() {
         val text = _inputText.value.trim()
         if (text.isBlank() || _conversationState.value == ConversationState.THINKING) return
@@ -134,8 +177,11 @@ class ChatPresenter(
     }
 
     fun toggleListening() {
+        _voiceError.value = null
         when (_conversationState.value) {
-            ConversationState.IDLE, ConversationState.ERROR -> startListening()
+            ConversationState.IDLE,
+            ConversationState.ERROR,
+            ConversationState.COMPLETED -> startListening()
             ConversationState.LISTENING -> stopListening()
             ConversationState.SPEAKING -> interruptAndListen()
             else -> Unit
@@ -144,13 +190,14 @@ class ChatPresenter(
 
     fun onWakeWordTriggered() {
         presenterScope.launch {
-            // Capture and verify speaker before starting conversation
             val identityState = voiceIdentityRepository.captureAndVerifySpeaker()
             handleWakeWordWithIdentity(identityState)
         }
     }
 
     fun interrupt() {
+        userRequestedStop = true
+        activeVoiceConversation = false
         streamJob?.cancel()
         streamJob = null
         voiceEngine.stopListening()
@@ -177,93 +224,88 @@ class ChatPresenter(
         }
     }
 
-    /** Called when the presenter is being destroyed (activity/view gone). */
     fun onCleared() {
         voiceEngine.stopListening()
         streamingChatRepository.disconnect()
     }
 
-    // ── Private pipeline ──────────────────────────────────────────────────────
-
     private fun handleWakeWordWithIdentity(identityState: OwnerIdentityState) {
         when (identityState) {
-            is OwnerIdentityState.VerifiedOwner -> {
-                // High confidence - start normal conversation
-                startListening()
-            }
-            is OwnerIdentityState.LowConfidence -> {
-                // Low confidence - allow limited interaction, will need step-up for sensitive
-                startListening()
-            }
+            is OwnerIdentityState.VerifiedOwner -> startListening()
+            is OwnerIdentityState.LowConfidence,
             is OwnerIdentityState.UnknownSpeaker -> {
-                // Unknown speaker - allow only public mode
-                startListening()
-            }
-            is OwnerIdentityState.EnrollmentRequired, is OwnerIdentityState.Unenrolled -> {
-                // Not enrolled - respond with enrollment prompt
-                val enrollmentMsg = ChatMessage(
+                val msg = "Access locked. Only the verified phone owner can talk with SWARA AI."
+                _messages.value = _messages.value + ChatMessage(
                     id = generateMessageId(),
                     role = "assistant",
-                    content = "I don't recognize your voice. Please set up Voice Identity in Settings to use hands-free mode.",
+                    content = msg,
                     isStreaming = false
                 )
-                _messages.value = _messages.value + enrollmentMsg
+                voiceEngine.speak(msg, preferredLanguage.value.ifBlank { "en-US" })
+            }
+            is OwnerIdentityState.EnrollmentRequired,
+            is OwnerIdentityState.Unenrolled -> {
+                _messages.value = _messages.value + ChatMessage(
+                    id = generateMessageId(),
+                    role = "assistant",
+                    content = "I don't recognize your voice yet. Tap Settings → Voice Identity to enroll.",
+                    isStreaming = false
+                )
             }
             is OwnerIdentityState.StepUpRequired -> {
-                // Step-up required - inform user
-                val stepUpMsg = ChatMessage(
+                _messages.value = _messages.value + ChatMessage(
                     id = generateMessageId(),
                     role = "assistant",
-                    content = "This action requires additional verification. Please authenticate on your device.",
+                    content = "This action requires device authentication to proceed.",
                     isStreaming = false
                 )
-                _messages.value = _messages.value + stepUpMsg
             }
             is OwnerIdentityState.Authenticating -> {
-                val authMsg = ChatMessage(
+                _messages.value = _messages.value + ChatMessage(
                     id = generateMessageId(),
                     role = "assistant",
-                    content = "Authenticating...",
+                    content = "Verifying identity…",
                     isStreaming = false
                 )
-                _messages.value = _messages.value + authMsg
             }
             is OwnerIdentityState.Denied -> {
-                val deniedMsg = ChatMessage(
+                _messages.value = _messages.value + ChatMessage(
                     id = generateMessageId(),
                     role = "assistant",
                     content = "Access denied: ${identityState.reason}",
                     isStreaming = false
                 )
-                _messages.value = _messages.value + deniedMsg
             }
             is OwnerIdentityState.Error -> {
-                val errorMsg = ChatMessage(
+                _messages.value = _messages.value + ChatMessage(
                     id = generateMessageId(),
                     role = "assistant",
                     content = "Voice verification error: ${identityState.message}",
                     isStreaming = false
                 )
-                _messages.value = _messages.value + errorMsg
-            }
-            else -> {
-                // Enrolling, Verifying - wait
             }
         }
     }
 
     private fun startListening() {
+        userRequestedStop = false
+        activeVoiceConversation = true
         _conversationState.value = ConversationState.LISTENING
         _partialTranscript.value = ""
         voiceEngine.startListening()
     }
 
     private fun stopListening() {
+        activeVoiceConversation = false
         voiceEngine.stopListening()
-        _conversationState.value = ConversationState.IDLE
+        if (_partialTranscript.value.isBlank()) {
+            _conversationState.value = ConversationState.IDLE
+        }
     }
 
     private fun interruptAndListen() {
+        userRequestedStop = false
+        activeVoiceConversation = true
         streamJob?.cancel()
         streamJob = null
         voiceEngine.stopSpeaking()
@@ -280,13 +322,38 @@ class ChatPresenter(
         }
         presenterScope.launch {
             voiceEngine.sttEngine.finalText.collect { text ->
-                if (text.isNotBlank() && voiceEngine.state.value == VoiceState.PROCESSING) {
+                if (text.isNotBlank() &&
+                    (voiceEngine.state.value == VoiceState.PROCESSING || voiceEngine.state.value == VoiceState.LISTENING)
+                ) {
                     _partialTranscript.value = ""
                     dispatchMessage(text)
                 }
             }
         }
         presenterScope.launch {
+            voiceEngine.sttEngine.error.collect { err ->
+                if (!err.isNullOrBlank()) {
+                    _partialTranscript.value = ""
+                    _voiceError.value = err
+                    if (voiceEngine.state.value == VoiceState.LISTENING ||
+                        voiceEngine.state.value == VoiceState.PROCESSING ||
+                        voiceEngine.state.value == VoiceState.ERROR
+                    ) {
+                        voiceEngine.updateState(VoiceState.IDLE)
+                        _conversationState.value = ConversationState.IDLE
+                    }
+                }
+            }
+        }
+        presenterScope.launch {
+            voiceEngine.ttsEngine.error.collect { err ->
+                if (!err.isNullOrBlank()) {
+                    _voiceError.value = err
+                }
+            }
+        }
+        presenterScope.launch {
+            var previousState = VoiceState.IDLE
             voiceEngine.state.collect { state ->
                 _conversationState.value = when (state) {
                     VoiceState.IDLE -> ConversationState.IDLE
@@ -300,11 +367,22 @@ class ChatPresenter(
                     VoiceState.ERROR -> ConversationState.ERROR
                     VoiceState.CANCELLED -> ConversationState.IDLE
                 }
-                
+
                 if (state == VoiceState.STOPPING) {
                     delay(300)
                     voiceEngine.updateState(VoiceState.IDLE)
+                } else if (previousState == VoiceState.SPEAKING &&
+                    state == VoiceState.IDLE &&
+                    _handsFreeVoiceLoop.value &&
+                    activeVoiceConversation &&
+                    !userRequestedStop
+                ) {
+                    delay(450)
+                    if (_conversationState.value == ConversationState.IDLE && !userRequestedStop) {
+                        startListening()
+                    }
                 }
+                previousState = state
             }
         }
     }
@@ -322,49 +400,55 @@ class ChatPresenter(
         }
     }
 
-    private fun observeAgentEvents() {
-        // AgentOrchestrator events observer — retained for future tool-calling path.
-        // Primary chat now routes through StreamingChatRepository (backend WS).
-    }
-
     private fun dispatchMessage(text: String) {
         presenterScope.launch {
-            // Classify request sensitivity and check identity policy
+            // Owner-only lock: when voice identity is enrolled, only VerifiedOwner may converse with Swara
+            if (_ownerVoiceLockEnabled.value &&
+                voiceIdentityStatus.value is com.swara.ai.domain.voice.VoiceIdentityStatus.Enrolled &&
+                _ownerIdentityStateSnapshot !is OwnerIdentityState.VerifiedOwner
+            ) {
+                val lockReply = "Voice locked. Only the verified phone owner can talk with SWARA AI."
+                _messages.value = _messages.value + ChatMessage(
+                    id = generateMessageId(),
+                    role = "assistant",
+                    content = lockReply,
+                    isStreaming = false
+                )
+                voiceEngine.speak(lockReply, preferredLanguage.value.ifBlank { "en-US" })
+                return@launch
+            }
+
             val sensitivity = classifyRequestSensitivity(text)
             val decision = checkIdentityPolicy(sensitivity, text)
-            
+
             when (decision) {
                 is IdentityPolicyDecision.Deny -> {
-                    val denyMsg = ChatMessage(
+                    val denyMsg = "I can't help with that: ${decision.reason}"
+                    _messages.value = _messages.value + ChatMessage(
                         id = generateMessageId(),
                         role = "assistant",
-                        content = "I can't help with that: ${decision.reason}",
+                        content = denyMsg,
                         isStreaming = false
                     )
-                    _messages.value = _messages.value + denyMsg
+                    voiceEngine.speak(denyMsg, preferredLanguage.value.ifBlank { "en-US" })
                     return@launch
                 }
                 is IdentityPolicyDecision.RequireStepUp -> {
-                    // Store pending message and request step-up
-                    val stepUpMsg = ChatMessage(
+                    val stepMsg = "This requires additional verification. Please authenticate on your device to proceed."
+                    _messages.value = _messages.value + ChatMessage(
                         id = generateMessageId(),
                         role = "assistant",
-                        content = "This requires additional verification. Please authenticate on your device to proceed.",
+                        content = stepMsg,
                         isStreaming = false
                     )
-                    _messages.value = _messages.value + stepUpMsg
-                    // TODO: Trigger step-up auth flow on Android
+                    voiceEngine.speak(stepMsg, preferredLanguage.value.ifBlank { "en-US" })
                     return@launch
                 }
                 is IdentityPolicyDecision.AllowLimited -> {
-                    // Allow but strip personal context
                     dispatchMessageWithContext(text, includePersonalContext = false)
-                    return@launch
                 }
                 is IdentityPolicyDecision.Allow -> {
-                    // Full access
                     dispatchMessageWithContext(text, includePersonalContext = true)
-                    return@launch
                 }
             }
         }
@@ -372,36 +456,34 @@ class ChatPresenter(
 
     private fun classifyRequestSensitivity(text: String): ActionSensitivity {
         val lower = text.lowercase()
-        
-        // Critical actions - always require step-up
         if (lower.contains("delete") && (lower.contains("account") || lower.contains("all") || lower.contains("everything"))) {
             return ActionSensitivity.CRITICAL
         }
-        if (lower.contains("password") || lower.contains("email") || lower.contains("payment") || lower.contains("financial")) {
+        if (lower.contains("password") || lower.contains("otp") || lower.contains("pin") || lower.contains("payment") || lower.contains("financial")) {
             return ActionSensitivity.CRITICAL
         }
-        
-        // Sensitive actions - require verified owner or step-up
-        if (lower.contains("delete") || lower.contains("remove") || lower.contains("send") || 
-            lower.contains("call") || lower.contains("message") || lower.contains("transfer")) {
+        if (lower.contains("transfer")) {
             return ActionSensitivity.SENSITIVE
         }
-        
-        // Personal actions - require verified owner
-        if (lower.contains("my ") || lower.contains("mine") || lower.contains("personal") ||
-            lower.contains("memory") || lower.contains("conversation") || lower.contains("history") ||
-            lower.contains("preference") || lower.contains("setting") || lower.contains("calendar") ||
-            lower.contains("contact") || lower.contains("notification")) {
+        if (lower.contains("remind") || lower.contains("note") || lower.contains("task") || lower.contains("todo") || lower.contains("remember") || lower.contains("memory") || lower.contains("my ")) {
             return ActionSensitivity.PERSONAL
         }
-        
-        // Default to public
         return ActionSensitivity.PUBLIC
     }
 
     private suspend fun checkIdentityPolicy(sensitivity: ActionSensitivity, actionName: String): IdentityPolicyDecision {
-        // We no longer need _ownerIdentityStateSnapshot for checking if we can just call the suspend function
         return voiceIdentityRepository.checkActionAccess(sensitivity, actionName)
+    }
+
+    private fun detectSpeechLanguageTag(text: String, fallback: String): String {
+        for (ch in text) {
+            if (ch in '\u0C80'..'\u0CFF') return "kn-IN"
+            if (ch in '\u0900'..'\u097F') return "hi-IN"
+            if (ch in '\u0B80'..'\u0BFF') return "ta-IN"
+            if (ch in '\u0C00'..'\u0C7F') return "te-IN"
+            if (ch in '\u0D00'..'\u0D7F') return "ml-IN"
+        }
+        return fallback.ifBlank { "en-US" }
     }
 
     private fun dispatchMessageWithContext(text: String, includePersonalContext: Boolean) {
@@ -424,7 +506,7 @@ class ChatPresenter(
 
         val fullText = StringBuilder()
         var currentSentence = StringBuilder()
-        
+
         streamJob?.cancel()
         streamJob = presenterScope.launch {
             streamingChatRepository.streamMessage(
@@ -434,15 +516,29 @@ class ChatPresenter(
                 includePersonalContext = includePersonalContext
             ).collect { chunk ->
                 when (chunk) {
+                    is StreamChunk.Action -> {
+                        val badge = when (chunk.intent) {
+                            "CREATE_REMINDER" -> "Reminder scheduled"
+                            "CREATE_NOTE" -> "Note saved"
+                            "CREATE_TASK" -> "Task added"
+                            "COMPLETE_TASK" -> "Task completed"
+                            "SAVE_MEMORY" -> "Saved to memory"
+                            else -> chunk.intent.lowercase().replace('_', ' ')
+                        }
+                        addAgentStep(badge)
+                        onActionResult?.invoke(chunk.intent, chunk.actionJson)
+                    }
                     is StreamChunk.Token -> {
                         voiceEngine.updateState(VoiceState.AI_STREAMING)
                         fullText.append(chunk.text)
                         currentSentence.append(chunk.text)
-                        
+
                         updateLastAssistantMessage(fullText.toString(), isStreaming = true)
-                        
-                        if (chunk.text.contains(Regex("[.!?\n]")) && currentSentence.length > 5) {
-                            voiceEngine.speak(currentSentence.toString().trim())
+
+                        if (chunk.text.contains(Regex("[.!?।\n]")) && currentSentence.length > 5) {
+                            val sentence = currentSentence.toString().trim()
+                            val ttsLang = detectSpeechLanguageTag(sentence, preferredLanguage.value)
+                            voiceEngine.speak(sentence, ttsLang)
                             currentSentence.clear()
                         }
                     }
@@ -450,19 +546,25 @@ class ChatPresenter(
                         val final = fullText.toString()
                         updateLastAssistantMessage(final, isStreaming = false)
                         persistMessage("assistant", final)
-                        
+
                         if (currentSentence.isNotBlank()) {
-                            voiceEngine.speak(currentSentence.toString().trim())
+                            val rem = currentSentence.toString().trim()
+                            val ttsLang = detectSpeechLanguageTag(rem, preferredLanguage.value)
+                            voiceEngine.speak(rem, ttsLang)
+                        }
+                        if (voiceEngine.state.value == VoiceState.AI_STREAMING ||
+                            voiceEngine.state.value == VoiceState.SENDING
+                        ) {
+                            voiceEngine.updateState(VoiceState.IDLE)
                         }
                     }
                     is StreamChunk.Error -> {
                         updateLastAssistantMessage(
-                            if (fullText.isNotEmpty()) fullText.toString()
-                            else "I'm having trouble connecting. Please try again.",
+                            content = if (fullText.isNotEmpty()) fullText.toString() else chunk.message,
                             isStreaming = false,
                             isError = true
                         )
-                        voiceEngine.updateState(VoiceState.ERROR)
+                        voiceEngine.updateState(VoiceState.IDLE)
                     }
                 }
             }
@@ -494,30 +596,16 @@ class ChatPresenter(
             memoryRepository.saveMessage(sessionId, role, content, preferredLanguage.value)
         }
     }
-
-    // Snapshot of current owner identity state for sync checks
-    private var _ownerIdentityStateSnapshot: OwnerIdentityState? = null
-        private set
-
-    init {
-        presenterScope.launch {
-            ownerIdentityState.collect { state ->
-                _ownerIdentityStateSnapshot = state
-            }
-        }
-    }
 }
 
-/** Identity mode for UI display */
 enum class IdentityMode {
-    PUBLIC,           // Unknown speaker - only generic responses
-    LIMITED,          // Low confidence - limited personal access
-    OWNER,            // Verified owner - full access
-    STEP_UP_REQUIRED, // Step-up authentication needed
-    DENIED,           // Access denied
-    ERROR             // Error state
+    PUBLIC,
+    LIMITED,
+    OWNER,
+    STEP_UP_REQUIRED,
+    DENIED,
+    ERROR
 }
 
-/** Platform-specific ID generation via expect/actual. */
 expect fun generateSessionId(): String
 expect fun generateMessageId(): String

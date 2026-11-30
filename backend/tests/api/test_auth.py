@@ -17,6 +17,8 @@ async def test_register_user(client: AsyncClient):
     mock_user.id = new_id
     mock_user.email = "testregister@example.com"
     mock_user.full_name = "Test User"
+    mock_user.preferred_language = "en-US"
+    mock_user.timezone = "Asia/Kolkata"
     mock_user.is_active = True
     mock_user.is_superuser = False
     mock_user.created_at = "2024-01-01T00:00:00"

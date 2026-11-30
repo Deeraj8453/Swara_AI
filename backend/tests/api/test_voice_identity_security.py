@@ -245,14 +245,14 @@ async def test_embedding_encryption_enabled(client: AsyncClient):
     test_embedding = b"x" * 96  # Placeholder embedding size
     user_id = uuid.uuid4()
     
-    # Encrypt and decrypt should be symmetric
+    # Encrypt and decrypt should round-trip with authenticated Fernet
     encrypted = service._encrypt_embedding(test_embedding, user_id)
     decrypted = service._decrypt_embedding(encrypted, user_id)
-    
+    wrong_user_decrypted = service._decrypt_embedding(encrypted, uuid.uuid4())
+
     assert decrypted == test_embedding
-    # XOR encryption preserves length (placeholder implementation)
-    assert len(encrypted) == len(test_embedding)
-    # Encrypted should be different from original
+    assert wrong_user_decrypted == b""
+    assert len(encrypted) > len(test_embedding)
     assert encrypted != test_embedding
 
 

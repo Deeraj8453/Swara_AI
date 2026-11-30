@@ -76,12 +76,10 @@ kotlin {
             // Datastore and Security
             implementation("androidx.datastore:datastore-preferences:1.0.0")
             implementation("androidx.security:security-crypto:1.1.0-alpha06")
-            // GSON, Retrofit, SSE, Coroutines Play Services, ML Kit
+            // GSON, Retrofit, SSE, Coroutines Play Services
             implementation(libs.retrofit.converter.gson)
             implementation(libs.okhttp.sse)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.0")
-            implementation(libs.play.services.mlkit.text.recognition)
-            implementation(libs.mlkit.barcode.scanning)
         }
 
         iosMain.dependencies {
@@ -92,7 +90,7 @@ kotlin {
 
 android {
     namespace = "com.swara.ai.shared"
-    compileSdk = 35
+    compileSdk = 34
     defaultConfig {
         minSdk = 26
     }

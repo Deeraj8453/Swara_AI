@@ -5,73 +5,44 @@
     <!-- ── Network ───────────────────────────────────────────────────────── -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
-    <!-- ── Microphone ────────────────────────────────────────────────────── -->
+    <!-- ── Microphone (Voice Input & Optional Voice Identity / Wake Word) ── -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- ── Wake Word Service ─────────────────────────────────────────────── -->
+    <!-- ── Optional Wake Word Foreground Service ────────────────────────── -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- ── Camera & Vision ───────────────────────────────────────────────── -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
-
-    <!-- ── Calendar & Contacts ───────────────────────────────────────────── -->
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
-    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
-
-    <!-- ── Alarms & Notifications ────────────────────────────────────────── -->
-    <uses-permission android:name="android.permission.SET_ALARM" />
+    <!-- ── Reminders & Notifications ─────────────────────────────────────── -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
         tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    
-    <!-- ── Overlay / Floating Widget ─────────────────────────────────────── -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- ── System tools ──────────────────────────────────────────────────── -->
-    <uses-permission android:name="android.permission.FLASHLIGHT" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
-
-    <!-- ── Storage (scoped) ──────────────────────────────────────────────── -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-
-    <!-- ── Location (for weather / maps tools) ───────────────────────────── -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-
-    <!-- ── Biometrics ────────────────────────────────────────────────────── -->
+    <!-- ── Biometrics (Step-Up Auth) ─────────────────────────────────────── -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
     <!-- ── Vibration ─────────────────────────────────────────────────────── -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- NOTE on SMS / CALL_PHONE:
-         Play Store policy for "assistant" apps without a specific use case
-         restricts SMS and CALL_PHONE permissions.
-         Policy reference: https://support.google.com/googleplay/android-developer/answer/9047303
-         These are intentionally OMITTED until a formal policy review confirms
-         approval for this app's category.
-    -->
+    <!-- Allow querying system SpeechRecognizer & TTS services on Android 11+ -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".SwaraApplication"
-        android:allowBackup="true"
-        android:label="Swara AI"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.SwaraAI"
         android:hardwareAccelerated="true"
@@ -81,7 +52,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="Swara AI"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -89,34 +61,14 @@
             </intent-filter>
         </activity>
 
-        <!-- ── Wake Word foreground service ────────────────────────────── -->
+        <!-- ── Optional Wake Word foreground service ───────────────────── -->
         <service
             android:name=".service.WakeWordService"
             android:exported="false"
             android:foregroundServiceType="microphone"
             android:stopWithTask="false" />
-            
-        <!-- ── Floating Widget Service ─────────────────────────────────── -->
-        <service
-            android:name=".service.FloatingWidgetService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse"
-            android:stopWithTask="false" />
 
-        <!-- ── Accessibility Service (Screen Context) ──────────────────── -->
-        <service
-            android:name=".service.SwaraAccessibilityService"
-            android:exported="true"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
-
-        <!-- ── Boot receiver (restart wake word after reboot) ───────────── -->
+        <!-- ── Boot receiver (reactivate wake word prompt after reboot) ── -->
         <receiver
             android:name=".service.WakeWordReceiver"
             android:exported="false">
@@ -126,7 +78,29 @@
             </intent-filter>
         </receiver>
 
-        <!-- ── WorkManager initializer (Hilt-aware) ─────────────────────── -->
+        <!-- ── Reminder & Alarm broadcast receiver ─────────────────────── -->
+        <receiver
+            android:name=".domain.productivity.AlarmBroadcastReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.swara.ai.ALARM_FIRE" />
+                <action android:name="com.swara.ai.REMINDER_FIRE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- ── Reschedule pending reminders on reboot / timezone change ── -->
+        <receiver
+            android:name=".domain.productivity.ReminderBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- ── WorkManager initializer ─────────────────────────────────── -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

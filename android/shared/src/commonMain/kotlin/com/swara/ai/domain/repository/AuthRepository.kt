@@ -2,10 +2,25 @@ package com.swara.ai.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 
+data class BackendHealth(
+    val reachable: Boolean,
+    val mode: String = "unknown",
+    val aiConfigured: Boolean = false,
+    val message: String = ""
+)
+
+data class UserProfileDto(
+    val id: String,
+    val email: String,
+    val fullName: String?,
+    val preferredLanguage: String,
+    val timezone: String
+)
+
 /**
  * AuthRepository.kt
  *
- * Contract for authentication operations.
+ * Contract for authentication and user-profile operations.
  * All token management is handled internally — callers never receive raw tokens.
  */
 interface AuthRepository {
@@ -30,4 +45,25 @@ interface AuthRepository {
      * Internal use only — never log or expose the returned value.
      */
     suspend fun getAccessToken(): String?
+
+    /** Validate or refresh stored session cleanly on startup without dropping offline tokens. */
+    suspend fun validateSession(): Result<Boolean> = Result.success(true)
+
+    /** Check backend /api/v1/health reachability and mode. */
+    suspend fun checkHealth(): Result<BackendHealth> =
+        Result.success(BackendHealth(reachable = false))
+
+    /** Fetch authenticated user profile from /api/v1/users/me. */
+    suspend fun fetchCurrentUser(): Result<UserProfileDto> =
+        Result.failure(Exception("Not implemented"))
+
+    /** Update user preferences/name via PATCH /api/v1/users/me. */
+    suspend fun updateUserProfile(
+        fullName: String? = null,
+        preferredLanguage: String? = null,
+        timezone: String? = null
+    ): Result<UserProfileDto> = Result.failure(Exception("Not implemented"))
+
+    /** Delete the authenticated account via DELETE /api/v1/users/me and log out. */
+    suspend fun deleteAccount(): Result<Unit> = Result.failure(Exception("Not implemented"))
 }

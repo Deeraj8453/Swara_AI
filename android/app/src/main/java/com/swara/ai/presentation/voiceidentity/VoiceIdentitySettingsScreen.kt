@@ -10,7 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.lifecycle.viewmodel.compose.viewModel
+import org.koin.androidx.compose.koinViewModel
 import com.swara.ai.domain.auth.StepUpAuthState
 import com.swara.ai.domain.voice.*
 import androidx.compose.foundation.background
@@ -38,7 +38,9 @@ import androidx.compose.material.icons.filled.Add
 @Composable
 fun VoiceIdentitySettingsScreen(
     onNavigateBack: () -> Unit,
-    viewModel: VoiceIdentityViewModel = viewModel()
+    onNavigateToEnrollment: () -> Unit = {},
+    onNavigateToVerificationTest: () -> Unit = {},
+    viewModel: VoiceIdentityViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -103,20 +105,20 @@ fun VoiceIdentitySettingsScreen(
         when {
             !isEnrolled && currentStatus is VoiceIdentityStatus.NotEnrolled -> {
                 EnrollmentActionCard(
-                    onEnable = { /* navigateToEnrollment() */ },
-                    onLearnMore = { /* Show info dialog */ }
+                    onEnable = onNavigateToEnrollment,
+                    onLearnMore = { viewModel.fetchStatus() }
                 )
             }
             isEnrolled -> {
                 ManagementActionsCard(
                     status = currentStatus as VoiceIdentityStatus.Enrolled,
-                    onReEnroll = { /* navigateToEnrollment() */ },
-                    onDisable = { 
+                    onReEnroll = onNavigateToEnrollment,
+                    onDisable = {
                         coroutineScope.launch {
-                            viewModel.deleteVoiceIdentity() 
+                            viewModel.deleteVoiceIdentity()
                         }
                     },
-                    onTestVerification = { /* navigateToVerificationTest() */ }
+                    onTestVerification = onNavigateToVerificationTest
                 )
             }
             currentStatus is VoiceIdentityStatus.Error -> {

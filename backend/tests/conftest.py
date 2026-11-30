@@ -14,10 +14,17 @@ from src.models.user import User
 # Use an in-memory SQLite database for testing
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
-engine = create_async_engine(TEST_DATABASE_URL, echo=False)
+from sqlalchemy.pool import StaticPool
+
+engine = create_async_engine(
+    TEST_DATABASE_URL,
+    echo=False,
+    poolclass=StaticPool,
+    connect_args={"check_same_thread": False},
+)
 TestingSessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def create_test_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -47,6 +54,8 @@ def mock_current_user():
     user.is_active = True
     user.is_superuser = False
     user.full_name = "Test User"
+    user.preferred_language = "en-US"
+    user.timezone = "Asia/Kolkata"
     return user
 
 @pytest.fixture
@@ -67,7 +76,7 @@ from fastapi import Request, Response
 async def mock_rate_limiter(request: Request, response: Response):
     pass
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def init_fastapi_limiter():
     with patch("fastapi_limiter.depends.RateLimiter.__call__", new=mock_rate_limiter):
         yield

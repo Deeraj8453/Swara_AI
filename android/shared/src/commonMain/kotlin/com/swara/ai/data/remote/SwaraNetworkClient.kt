@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.Flow
  *
  * Platform-agnostic WebSocket client interface.
  * Android implementation uses OkHttp (androidMain).
- * iOS implementation would use NSURLSession (iosMain, future sprint).
  */
 interface SwaraNetworkClient {
 
@@ -18,7 +17,13 @@ interface SwaraNetworkClient {
     fun connect(url: String)
 
     /** Send a chat message to the server. */
-    fun sendMessage(text: String, preferredLanguage: String = "en-US", autoDetect: Boolean = true, includePersonalContext: Boolean = true)
+    fun sendMessage(
+        text: String,
+        preferredLanguage: String = "en-US",
+        autoDetect: Boolean = true,
+        includePersonalContext: Boolean = true,
+        timezone: String = "Asia/Kolkata"
+    )
 
     /** Disconnect and stop reconnection loop. */
     fun disconnect()
@@ -26,8 +31,10 @@ interface SwaraNetworkClient {
 
 sealed class WsEvent {
     data class Token(val text: String) : WsEvent()
+    data class ActionResult(val intent: String, val actionJson: String) : WsEvent()
     object TurnComplete : WsEvent()
     data class Error(val message: String) : WsEvent()
+    object AuthExpired : WsEvent()
     object Reconnecting : WsEvent()
     object Connected : WsEvent()
 }

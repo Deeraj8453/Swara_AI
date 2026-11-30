@@ -1,7 +1,6 @@
 package com.swara.ai.data.remote
 
 import android.util.Log
-
 import com.swara.ai.core.SwaraLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +31,7 @@ class SwaraWebSocketClient(
         private const val TAG = "SwaraWsClient"
         private const val HEARTBEAT_INTERVAL_MS = 25_000L
         private const val MAX_RECONNECT_DELAY_MS = 30_000L
-        private const val BASE_RECONNECT_DELAY_MS = 1_000L
+        private const val BASE_RECONNECT_DELAY_MS = 1_500L
     }
 
     private val _events = MutableSharedFlow<WsEvent>(extraBufferCapacity = 64)
@@ -40,10 +39,10 @@ class SwaraWebSocketClient(
 
     private var webSocket: WebSocket? = null
     private var connectionScope: CoroutineScope? = null
+    @Volatile
     private var isConnected = false
     private var reconnectAttempts = 0
 
-    /** Connect (or reconnect) to [url]. Idempotent if already connected. */
     override fun connect(url: String) {
         if (isConnected) return
         connectionScope?.cancel()
@@ -51,19 +50,27 @@ class SwaraWebSocketClient(
         establishConnection(url)
     }
 
-    /** Send a chat message JSON frame. */
-    override fun sendMessage(text: String, preferredLanguage: String, autoDetect: Boolean, includePersonalContext: Boolean) {
+    override fun sendMessage(
+        text: String,
+        preferredLanguage: String,
+        autoDetect: Boolean,
+        includePersonalContext: Boolean,
+        timezone: String
+    ) {
         val payload = JSONObject().apply {
             put("text", text)
             put("preferred_language", preferredLanguage)
             put("auto_detect", autoDetect)
             put("include_personal_context", includePersonalContext)
+            put("timezone", timezone)
         }.toString()
         val sent = webSocket?.send(payload) ?: false
-        if (!sent) SwaraLogger.w(TAG, "Message dropped — socket not open")
+        if (!sent) {
+            SwaraLogger.w(TAG, "Message dropped — socket not open")
+            _events.tryEmit(WsEvent.Error("Not connected to server"))
+        }
     }
 
-    /** Disconnect and stop reconnection loop. */
     override fun disconnect() {
         connectionScope?.cancel()
         connectionScope = null
@@ -73,62 +80,68 @@ class SwaraWebSocketClient(
         reconnectAttempts = 0
     }
 
-    // -------------------------------------------------------------------------
-    // Private
-    // -------------------------------------------------------------------------
-
     private fun establishConnection(url: String) {
         val scope = connectionScope ?: return
         scope.launch {
-            while (isActive) {
-                val request = Request.Builder().url(url).build()
-                Log.d(TAG, "Connecting to $url (attempt ${reconnectAttempts + 1})")
+            if (!isActive) return@launch
+            val request = Request.Builder().url(url).build()
+            Log.d(TAG, "Connecting to WebSocket (attempt ${reconnectAttempts + 1})")
 
-                webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
-                    override fun onOpen(ws: WebSocket, response: Response) {
-                        SwaraLogger.i(TAG, "WebSocket connected")
-                        isConnected = true
-                        reconnectAttempts = 0
-                        _events.tryEmit(WsEvent.Connected)
-                        startHeartbeat(ws)
-                    }
+            webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(ws: WebSocket, response: Response) {
+                    SwaraLogger.i(TAG, "WebSocket connected")
+                    isConnected = true
+                    reconnectAttempts = 0
+                    _events.tryEmit(WsEvent.Connected)
+                    startHeartbeat(ws)
+                }
 
-                    override fun onMessage(ws: WebSocket, text: String) {
-                        try {
-                            val json = JSONObject(text)
-                            when {
-                                json.has("token") -> _events.tryEmit(WsEvent.Token(json.getString("token")))
-                                json.has("event") && json.getString("event") == "turn_complete" ->
-                                    _events.tryEmit(WsEvent.TurnComplete)
-                                json.has("error") -> _events.tryEmit(WsEvent.Error(json.getString("error")))
-                                json.has("type") && json.getString("type") == "pong" -> Unit // heartbeat ack
+                override fun onMessage(ws: WebSocket, text: String) {
+                    try {
+                        val json = JSONObject(text)
+                        when {
+                            json.has("token") -> _events.tryEmit(WsEvent.Token(json.getString("token")))
+                            json.optString("event") == "action_result" -> {
+                                val intent = json.optString("intent", "")
+                                val action = json.optJSONObject("action")?.toString() ?: "{}"
+                                _events.tryEmit(WsEvent.ActionResult(intent, action))
                             }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Failed to parse message: $text", e)
+                            json.optString("event") == "turn_complete" ->
+                                _events.tryEmit(WsEvent.TurnComplete)
+                            json.has("error") -> _events.tryEmit(WsEvent.Error(json.getString("error")))
+                            json.optString("type") == "pong" -> Unit
                         }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to parse WebSocket message", e)
                     }
+                }
 
-                    override fun onClosing(ws: WebSocket, code: Int, reason: String) {
-                        ws.close(code, reason)
+                override fun onClosing(ws: WebSocket, code: Int, reason: String) {
+                    ws.close(code, reason)
+                }
+
+                override fun onClosed(ws: WebSocket, code: Int, reason: String) {
+                    SwaraLogger.i(TAG, "WebSocket closed: $code $reason")
+                    isConnected = false
+                    if (code == 1008) {
+                        _events.tryEmit(WsEvent.AuthExpired)
+                    } else if (code != 1000) {
+                        scheduleReconnect(url)
                     }
+                }
 
-                    override fun onClosed(ws: WebSocket, code: Int, reason: String) {
-                        SwaraLogger.i(TAG, "WebSocket closed: $code $reason")
-                        isConnected = false
-                        if (code != 1000) scheduleReconnect(url)
-                    }
-
-                    override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                        SwaraLogger.e(TAG, "WebSocket failure: ${t.message}")
-                        isConnected = false
+                override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                    SwaraLogger.e(TAG, "WebSocket failure: ${t.message}")
+                    isConnected = false
+                    val httpCode = response?.code
+                    if (httpCode == 401 || httpCode == 403) {
+                        _events.tryEmit(WsEvent.AuthExpired)
+                    } else {
                         _events.tryEmit(WsEvent.Error(t.message ?: "Connection failure"))
                         scheduleReconnect(url)
                     }
-                })
-
-                // Wait for connection to close before retrying
-                break
-            }
+                }
+            })
         }
     }
 
@@ -136,11 +149,11 @@ class SwaraWebSocketClient(
         val scope = connectionScope ?: return
         if (!scope.isActive) return
         scope.launch {
-            val delay = (BASE_RECONNECT_DELAY_MS * (1 shl reconnectAttempts.coerceAtMost(5)))
+            val delayMs = (BASE_RECONNECT_DELAY_MS * (1 shl reconnectAttempts.coerceAtMost(5)))
                 .coerceAtMost(MAX_RECONNECT_DELAY_MS)
-            SwaraLogger.d(TAG, "Reconnecting in ${delay}ms")
+            SwaraLogger.d(TAG, "Reconnecting in ${delayMs}ms")
             _events.tryEmit(WsEvent.Reconnecting)
-            delay(delay)
+            delay(delayMs)
             reconnectAttempts++
             isConnected = false
             establishConnection(url)

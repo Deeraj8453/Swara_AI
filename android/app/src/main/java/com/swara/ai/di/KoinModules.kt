@@ -1,25 +1,37 @@
 package com.swara.ai.di
 
-import android.content.Context
-import com.swara.ai.domain.agent.*
-import com.swara.ai.domain.tools.*
-import com.swara.ai.domain.security.*
-import com.swara.ai.domain.audit.*
-import com.swara.ai.domain.repository.*
-import com.swara.ai.domain.voice.*
+import com.swara.ai.BuildConfig
 import com.swara.ai.data.local.*
 import com.swara.ai.data.remote.*
-import com.swara.ai.data.local.LocalChatMemoryRepositoryImpl
-import com.swara.ai.data.local.LocalMemoryRepositoryImpl
-import com.swara.ai.data.local.LocalDeviceRepositoryImpl
+import com.swara.ai.domain.agent.*
+import com.swara.ai.domain.audit.*
+import com.swara.ai.domain.auth.AndroidStepUpAuthManager
+import com.swara.ai.domain.auth.StepUpAuthManager
+import com.swara.ai.domain.productivity.AndroidReminderScheduler
+import com.swara.ai.domain.productivity.ReminderAlarmCoordinator
+import com.swara.ai.domain.repository.*
+import com.swara.ai.domain.security.*
 import com.swara.ai.domain.system.BillingRepository
+import com.swara.ai.domain.system.SwaraNotificationManager
 import com.swara.ai.domain.system.SystemIntentsRepository
-import com.swara.ai.presentation.splash.SplashViewModel
-import com.swara.ai.presentation.login.AuthViewModel
+import com.swara.ai.domain.tools.*
+import com.swara.ai.domain.voice.*
 import com.swara.ai.presentation.chat.ChatViewModel
-import com.swara.ai.presentation.memory.MemoryViewModel
-import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel
 import com.swara.ai.presentation.device.DeviceViewModel
+import com.swara.ai.presentation.history.HistoryViewModel
+import com.swara.ai.presentation.login.AuthViewModel
+import com.swara.ai.presentation.memory.MemoryViewModel
+import com.swara.ai.presentation.productivity.NotesViewModel
+import com.swara.ai.presentation.productivity.RemindersViewModel
+import com.swara.ai.presentation.productivity.TasksViewModel
+import com.swara.ai.presentation.profile.ProfileViewModel
+import com.swara.ai.presentation.settings.SettingsViewModel
+import com.swara.ai.presentation.settings.WakeWordViewModel
+import com.swara.ai.presentation.splash.SplashViewModel
+import com.swara.ai.presentation.voiceidentity.VoiceIdentityViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -28,25 +40,15 @@ import org.koin.dsl.module
 /**
  * KoinModules.kt
  *
- * Dependency injection for the Swara Android application.
- *
- * Architecture:
- *   ChatPresenter → StreamingChatRepository → SwaraWebSocketClient
- *                                                 ↓
- *                                   Swara Backend (FastAPI, JWT auth)
- *                                                 ↓
- *                                        GeminiProvider (server-side)
- *
- * API keys for AI providers live ONLY on the backend server.
- * The Android client authenticates via JWT and routes through the backend.
+ * Clean Dependency Injection graph for SWARA AI Android.
+ * Local-first repositories are bound as default interfaces while remote REST repositories
+ * are qualified with named("remote") so SyncRepositoryImpl has no circular dependencies.
  */
 val appModule = module {
 
-    // ── Backend base URL ──────────────────────────────────────────────────────
-    // Read from SettingsRepository at runtime. Default targets emulator localhost.
-    // For production: update via settings screen or build config.
+    // ── Backend Base URL ──────────────────────────────────────────────────────
     single<String>(named("backend_base_url")) {
-        com.swara.ai.BuildConfig.BACKEND_BASE_URL
+        BuildConfig.BACKEND_BASE_URL
     }
 
     // ── ViewModels ────────────────────────────────────────────────────────────
@@ -58,15 +60,36 @@ val appModule = module {
             memoryRepository = get(),
             voiceEngine = get(),
             streamingChatRepository = get(),
-            voiceIdentityRepository = get()
+            voiceIdentityRepository = get(),
+            productivityRepository = get(),
+            authRepository = get()
         )
     }
-    viewModel { AuthViewModel(authRepository = get()) }
+    viewModel { AuthViewModel(authRepository = get(), settingsRepository = get()) }
     viewModel { SplashViewModel(authRepository = get()) }
-    viewModel { com.swara.ai.presentation.history.HistoryViewModel(conversationRepository = get()) }
+    viewModel { HistoryViewModel(conversationRepository = get()) }
     viewModel { MemoryViewModel(memoryRepository = get()) }
     viewModel { VoiceIdentityViewModel(voiceIdentityRepository = get()) }
     viewModel { DeviceViewModel(deviceRepository = get()) }
+    viewModel {
+        SettingsViewModel(
+            settingsRepository = get(),
+            authRepository = get(),
+            voiceEngine = get(),
+            memoryRepository = get()
+        )
+    }
+    viewModel { WakeWordViewModel(context = androidContext(), settingsRepository = get()) }
+    viewModel {
+        ProfileViewModel(
+            authRepository = get(),
+            memoryRepository = get(),
+            userStore = get()
+        )
+    }
+    viewModel { NotesViewModel(productivityRepository = get(), settingsRepository = get()) }
+    viewModel { TasksViewModel(productivityRepository = get(), settingsRepository = get()) }
+    viewModel { RemindersViewModel(productivityRepository = get(), settingsRepository = get()) }
 
     // ── Voice Engine ──────────────────────────────────────────────────────────
     single<AudioSessionCoordinator> { AndroidAudioSessionCoordinator() }
@@ -113,7 +136,7 @@ val appModule = module {
         )
     }
 
-    // ── Voice Identity Session & Security ────────────────────────────────────────
+    // ── Voice Identity Session & Security ─────────────────────────────────────
     single<VerificationSessionManager> {
         DefaultVerificationSessionManager(
             config = SessionConfig.DEFAULT,
@@ -162,10 +185,16 @@ val appModule = module {
     single { AgentOrchestrator(get(), get(), get(), get(), get()) }
     single { PersonaEngine() }
 
-    // ── Repositories (non-network) ────────────────────────────────────────────
-    single<SettingsRepository> { SettingsRepositoryImpl(get()) }
+    // ── Settings & System Services ────────────────────────────────────────────
+    single<SettingsRepository> {
+        SettingsRepositoryImpl(
+            context = androidContext(),
+            defaultBackendBaseUrl = BuildConfig.BACKEND_BASE_URL
+        )
+    }
     single { BillingRepository(androidContext()) }
     single { SystemIntentsRepository(androidContext()) }
+    single { SwaraNotificationManager(androidContext()) }
 
     // ── Database & DAOs ───────────────────────────────────────────────────────
     single<SwaraDatabase> {
@@ -180,33 +209,37 @@ val appModule = module {
     single { get<SwaraDatabase>().deviceDao() }
     single { get<SwaraDatabase>().syncQueueDao() }
     single { get<SwaraDatabase>().syncMetadataDao() }
+    single { get<SwaraDatabase>().noteDao() }
+    single { get<SwaraDatabase>().todoDao() }
+    single { get<SwaraDatabase>().reminderDao() }
     single { get<SwaraDatabase>().aiUsageDao() }
 
     // ── Secure Storage ────────────────────────────────────────────────────────
     single { TokenStore(androidContext()) }
     single { UserStore(androidContext()) }
 
-    // ── Network (OkHttp) ─────────────────────────────────────────────────────
-    // The OkHttpClient is configured with certificate pinning and timeouts.
-    // It is shared across AuthRepositoryImpl and ConversationRepositoryImpl.
-    single { com.swara.ai.domain.security.SwaraCertificatePinner().buildClient() }
+    // ── Network (OkHttp) ──────────────────────────────────────────────────────
+    single { SwaraCertificatePinner().buildClient() }
 
     // ── Auth ──────────────────────────────────────────────────────────────────
     single<AuthRepository> {
         AuthRepositoryImpl(
             httpClient = get(),
             tokenStore = get(),
-            baseUrl = get(named("backend_base_url"))
+            baseUrl = get(named("backend_base_url")),
+            userStore = get(),
+            settingsRepository = get()
         )
     }
 
-    // ── Streaming Chat (WebSocket → Backend) ──────────────────────────────────
+    // ── Streaming Chat (WebSocket + HTTP Fallback) ────────────────────────────
     single { SwaraWebSocketClient(okHttpClient = get()) }
     single<StreamingChatRepository> {
         StreamingChatRepositoryImpl(
             wsClient = get(),
             settingsRepository = get(),
-            authRepository = get()
+            authRepository = get(),
+            httpClient = get()
         )
     }
 
@@ -215,14 +248,31 @@ val appModule = module {
         ConversationRepositoryImpl(
             httpClient = get(),
             authRepository = get(),
-            baseUrl = get(named("backend_base_url"))
+            baseUrl = get(named("backend_base_url")),
+            settingsRepository = get()
         )
     }
 
-    // ── AI Clients (direct provider — retained for future use / fallback) ─────
-    // NOTE: API keys are intentionally left blank here.
-    // Primary chat routes through the Swara backend (above).
-    // These clients are kept for future direct-mode or offline use.
+    // ── Productivity & Reminders ──────────────────────────────────────────────
+    single<ReminderAlarmCoordinator> {
+        AndroidReminderScheduler(
+            context = androidContext(),
+            reminderDao = get()
+        )
+    }
+    single<ProductivityRepository> {
+        ProductivityRepositoryImpl(
+            noteDao = get(),
+            todoDao = get(),
+            reminderDao = get(),
+            httpClient = get(),
+            authRepository = get(),
+            settingsRepository = get(),
+            alarmCoordinator = get()
+        )
+    }
+
+    // ── AI Clients (direct fallback stubs — keys reside on backend) ───────────
     single { com.swara.ai.domain.ai.AiTelemetry(get()) }
     single { com.swara.ai.data.remote.ai.GeminiClient(get(), "") }
     single { com.swara.ai.data.remote.ai.OpenAiClient(get(), "") }
@@ -239,42 +289,66 @@ val appModule = module {
         )
     }
 
-    // ── Memory & Device (LOCAL-FIRST) ─────────────────────────────────────────
-    // LocalMemoryRepositoryImpl: writes to local DB, queues sync, triggers background sync
-    single<MemoryRepository> { LocalMemoryRepositoryImpl(
-        memoryDao = get(),
-        syncQueueDao = get(),
-        syncRepository = get(),
-        userStore = get()
-    ) }
+    // ── Remote Repositories (for SyncEngine) ──────────────────────────────────
+    single<MemoryRepository>(named("remote")) {
+        MemoryRepositoryImpl(
+            client = get(),
+            baseUrl = get(named("backend_base_url")),
+            tokenStore = get(),
+            settingsRepository = get(),
+            authRepository = get()
+        )
+    }
+    single<DeviceRepository>(named("remote")) {
+        DeviceRepositoryImpl(
+            client = get(),
+            baseUrl = get(named("backend_base_url")),
+            tokenStore = get(),
+            settingsRepository = get(),
+            authRepository = get()
+        )
+    }
+
+    // ── Sync Engine ───────────────────────────────────────────────────────────
+    single<SyncRepository> {
+        SyncRepositoryImpl(
+            context = androidContext(),
+            memoryDao = get(),
+            deviceDao = get(),
+            syncQueueDao = get(),
+            syncMetadataDao = get(),
+            memoryRepository = get(named("remote")),
+            deviceRepository = get(named("remote")),
+            authRepository = get(),
+            baseUrl = get(named("backend_base_url")),
+            userStore = get(),
+            tokenStore = get(),
+            httpClient = get()
+        )
+    }
+
+    // ── Local-First Memory & Device Repositories (UI source of truth) ─────────
+    single<MemoryRepository> {
+        LocalMemoryRepository(
+            memoryDao = get(),
+            syncQueueDao = get(),
+            syncRepository = get(),
+            userStore = get()
+        )
+    }
     single<ChatMemoryRepository> { LocalChatMemoryRepositoryImpl(get()) }
 
-    // LocalDeviceRepositoryImpl: writes to local DB, queues sync, triggers background sync
-    single<DeviceRepository> { LocalDeviceRepositoryImpl(
-        deviceDao = get(),
-        syncQueueDao = get(),
-        syncRepository = get(),
-        userStore = get()
-    ) }
+    single<DeviceRepository> {
+        LocalDeviceRepository(
+            deviceDao = get(),
+            syncQueueDao = get(),
+            syncRepository = get(),
+            userStore = get()
+        )
+    }
 
-    // SyncRepository: background sync engine with WorkManager + exponential backoff
-    single<SyncRepository> { SyncRepositoryImpl(
-        context = androidContext(),
-        memoryDao = get(),
-        deviceDao = get(),
-        syncQueueDao = get(),
-        syncMetadataDao = get(),
-        memoryRepository = get(), // Remote repository for push/pull
-        deviceRepository = get(), // Remote repository for push/pull
-        authRepository = get(),
-        baseUrl = get(named("backend_base_url")),
-        userStore = get(),
-        tokenStore = get(),
-        httpClient = get()
-    ) }
-
-    // ── Voice & Audio ─────────────────────────────────────────────────────────
-    single { com.swara.ai.domain.voice.WakeWordDetector(androidContext()) }
-    single<com.swara.ai.domain.voice.VoiceAntiSpoofingEngine> { com.swara.ai.domain.voice.TfliteAntiSpoofingEngine(androidContext()) }
-    single<com.swara.ai.domain.auth.StepUpAuthManager> { com.swara.ai.domain.auth.AndroidStepUpAuthManager(androidContext()) }
+    // ── Wake Word, Anti-Spoofing & Step-Up Auth ───────────────────────────────
+    single { WakeWordDetector(androidContext()) }
+    single<VoiceAntiSpoofingEngine> { TfliteAntiSpoofingEngine(androidContext()) }
+    single<StepUpAuthManager> { AndroidStepUpAuthManager(androidContext()) }
 }

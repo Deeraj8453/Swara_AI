@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.lifecycle.viewmodel.compose.viewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun VoiceVerificationTestScreen(
     navController: NavController,
-    viewModel: VoiceIdentityViewModel = viewModel()
+    viewModel: VoiceIdentityViewModel = koinViewModel()
 ) {
     val ownerIdentityState by viewModel.ownerIdentityState.collectAsState()
     val isVerifying by viewModel.isVerifying.collectAsState()
@@ -219,7 +219,7 @@ fun VoiceVerificationTestScreen(
                 isRecording = true
                 recordedAudio = null
 
-                startVisualizer(recorder)
+                // Capture audio cleanly from single reader (no concurrent AudioRecord reads)
                 captureVerificationAudio(recorder)
             } catch (e: Exception) {
                 Log.e("VoiceVerificationTest", "Failed to start recording", e)

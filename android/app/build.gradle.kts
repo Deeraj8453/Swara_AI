@@ -4,13 +4,16 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.jetbrains.kotlin.android)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.google.services)
-    alias(libs.plugins.firebase.crashlytics)
     alias(libs.plugins.kotlin.compose.compiler)
 }
 
-// Redirect build outputs outside OneDrive to prevent Windows sync-lock failures.
-layout.buildDirectory.set(file("C:/SwaraBuild/app"))
+val googleServicesFile = file("google-services.json")
+val hasValidGoogleServices = googleServicesFile.exists() &&
+    !googleServicesFile.readText().contains("REPLACE_WITH_REAL_API_KEY")
+if (hasValidGoogleServices) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
 
 // ── API key helpers (top-level scope) ─────────────
 fun localProp(key: String, defaultValue: String = ""): String {
@@ -39,7 +42,7 @@ android {
 
         // ── Backend Configuration ───────────────────────────────────────────────
         buildConfigField("String", "BACKEND_BASE_URL",  "\"${localProp("BACKEND_BASE_URL", "http://10.0.2.2:8000")}\"")
-        buildConfigField("String", "SWARA_WS_URL",      "\"${localProp("SWARA_WS_URL", "ws://10.0.2.2:8000/api/v1/chat/ws")}\"")
+        buildConfigField("String", "SWARA_WS_URL",      "\"${localProp("SWARA_WS_URL", "ws://10.0.2.2:8000/api/v1/chat/ws/stream")}\"")
         
         // ── External Tools API Keys ───────────────────────────────────────────
         buildConfigField("String", "BRAVE_SEARCH_KEY",  "\"${localProp("BRAVE_SEARCH_KEY")}\"")
@@ -49,7 +52,7 @@ android {
     signingConfigs {
         create("release") {
             // Set these via environment variables in CI or local.properties
-            storeFile = System.getenv("KEYSTORE_PATH")?.let { file(it) }
+            storeFile = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { file(it) }
             storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
             keyAlias = System.getenv("KEY_ALIAS") ?: ""
             keyPassword = System.getenv("KEY_PASSWORD") ?: ""
@@ -64,7 +67,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            if (!System.getenv("KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             isMinifyEnabled = false

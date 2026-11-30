@@ -12,15 +12,22 @@ android/build/
 android/app/build/
 android/shared/build/
 android/local.properties
+android/app/local.properties
 android/*.jks
 android/*.keystore
 
 # Python / Backend
 backend/venv/
+backend/.venv/
 backend/__pycache__/
 backend/.pytest_cache/
 *.pyc
+*.db
+*.sqlite
+*.sqlite3
+swara_faiss.index*
 .env
+/local_pitch_files/
 
 # Logs
 *.log

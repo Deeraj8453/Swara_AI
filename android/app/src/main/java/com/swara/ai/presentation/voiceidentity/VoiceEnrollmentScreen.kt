@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import com.swara.ai.domain.voice.*
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun VoiceEnrollmentScreen(
     navController: NavController,
-    viewModel: VoiceIdentityViewModel = viewModel()
+    viewModel: VoiceIdentityViewModel = koinViewModel()
 ) {
     val enrollmentProgress by viewModel.enrollmentProgress.collectAsState()
     val enrollmentState by viewModel.enrollmentState.collectAsState()
@@ -105,12 +105,23 @@ fun VoiceEnrollmentScreen(
                 val remaining = buffer.size - totalRead
                 val read = recorder.read(buffer, totalRead, remaining.coerceAtMost(4096))
                 if (read > 0) {
+                    var maxSample = 0
+                    for (idx in 0 until read step 2) {
+                        if (totalRead + idx + 1 < buffer.size) {
+                            val lo = buffer[totalRead + idx].toInt() and 0xFF
+                            val hi = buffer[totalRead + idx + 1].toInt()
+                            val sample = kotlin.math.abs((hi shl 8) or lo)
+                            if (sample > maxSample) maxSample = sample
+                        }
+                    }
+                    audioAmplitude = (maxSample / 20000f).coerceIn(0f, 1f)
                     totalRead += read
                 } else if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
                     Log.e("VoiceEnrollment", "AudioRecord read error: $read")
                     break
                 }
             }
+            audioAmplitude = 0f
 
             if (totalRead > 0) {
                 recordedAudio = buffer.copyOf(totalRead)
@@ -149,8 +160,8 @@ fun startRecording() {
                 isRecording = true
                 recordedAudio = null
 
-                // Start visualizer
-                startVisualizer(recorder)
+                // Capture PCM samples & compute visualizer amplitude cleanly on single consumer
+                captureAudioData()
                 Log.d("VoiceEnrollment", "AudioRecord started")
             } catch (e: Exception) {
                 Log.e("VoiceEnrollment", "Failed to start recording", e)
@@ -216,9 +227,8 @@ fun startRecording() {
     LaunchedEffect(enrollmentProgress) {
         when (val currentProgress = enrollmentProgress) {
             is EnrollmentProgress.Completed -> {
-                // Navigate to success screen after brief delay
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    navController.navigate("voice_identity_success")
+                    navController.popBackStack()
                 }, 1500)
             }
             is EnrollmentProgress.Failed -> {

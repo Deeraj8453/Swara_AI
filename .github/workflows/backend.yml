@@ -11,22 +11,29 @@ on:
       - 'backend/**'
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Python 3.11
-      uses: actions/setup-python@v4
-      with:
-        python-version: "3.11"
-    - name: Install dependencies
-      run: |
-        cd backend
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-    - name: Test with pytest
-      run: |
-        cd backend
-        # Add actual pytest command here when tests are added
-        # pytest
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify Alembic migrations & run pytest
+        working-directory: backend
+        env:
+          SWARA_MODE: demo
+          DATABASE_URL: sqlite+aiosqlite:///./ci_test.db
+          REDIS_URL: redis://localhost:6379/0
+        run: |
+          alembic upgrade head
+          pytest tests/ -v --tb=short

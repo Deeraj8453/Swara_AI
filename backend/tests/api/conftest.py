@@ -34,6 +34,9 @@ def mock_current_user():
     user.email = "test@example.com"
     user.is_active = True
     user.is_superuser = False
+    user.full_name = "Test User"
+    user.preferred_language = "en-US"
+    user.timezone = "Asia/Kolkata"
     return user
 
 @pytest.fixture

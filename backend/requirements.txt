@@ -3,9 +3,11 @@ fastapi>=0.110.0
 uvicorn[standard]>=0.29.0
 pydantic>=2.7.0
 pydantic-settings>=2.2.0
+email-validator>=2.0.0
 
 # ── Database ──────────────────────────────────────────────────────────────────
-SQLAlchemy>=2.0.0
+SQLAlchemy[asyncio]>=2.0.0
+greenlet>=3.0.0
 alembic>=1.13.0
 asyncpg>=0.29.0
 aiosqlite>=0.20.0
@@ -30,9 +32,10 @@ faiss-cpu>=1.7.4
 # ── Utilities ─────────────────────────────────────────────────────────────────
 pypdf>=4.0.0          # FIX: PyPDF2 is abandoned upstream
 langdetect==1.0.9
+tzdata>=2024.1        # Ensure ZoneInfo timezones (e.g. Asia/Kolkata) work on Windows
 
 # ── Testing ───────────────────────────────────────────────────────────────────
 pytest>=8.0.0
-pytest-asyncio==0.23.5
+pytest-asyncio>=0.25.0
 pytest-mock>=3.14.0
 fakeredis>=2.20.0

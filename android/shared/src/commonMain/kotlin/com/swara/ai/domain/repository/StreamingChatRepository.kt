@@ -13,15 +13,10 @@ interface StreamingChatRepository {
     fun disconnect()
 
     /**
-     * Send a user message and receive AI response tokens as a [Flow].
+     * Send a user message and receive AI response chunks as a [Flow].
      *
-     * The flow emits [StreamChunk.Token] for each text fragment, followed by
-     * exactly one [StreamChunk.Done] when the AI turn is complete.
-     *
-     * The flow does NOT complete on error — it emits [StreamChunk.Error] and
-     * continues (the WebSocket reconnects automatically).
-     *
-     * @param includePersonalContext Whether to include personal memories and context in the response
+     * Emits [StreamChunk.Action] for structured side-effects (e.g., created reminders),
+     * [StreamChunk.Token] for text chunks, and [StreamChunk.Done] when the turn completes.
      */
     fun streamMessage(
         text: String,
@@ -36,6 +31,7 @@ interface StreamingChatRepository {
 
 sealed class StreamChunk {
     data class Token(val text: String) : StreamChunk()
+    data class Action(val intent: String, val actionJson: String) : StreamChunk()
     object Done : StreamChunk()
     data class Error(val message: String) : StreamChunk()
 }

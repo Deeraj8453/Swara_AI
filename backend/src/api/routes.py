@@ -13,7 +13,8 @@ from src.api.endpoints import (
     memory,
     voice_identity,
     step_up_auth,
-    device
+    device,
+    payments,
 )
 
 api_router = APIRouter()
@@ -31,3 +32,4 @@ api_router.include_router(memory.router, prefix="/memories", tags=["memory"])
 api_router.include_router(voice_identity.router, prefix="/voice-identity", tags=["voice-identity"])
 api_router.include_router(step_up_auth.router, prefix="/step-up-auth", tags=["step-up-auth"])
 api_router.include_router(device.router, prefix="/devices", tags=["devices"])
+api_router.include_router(payments.router, prefix="/payments", tags=["payments"])

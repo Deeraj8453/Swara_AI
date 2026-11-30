@@ -11,7 +11,7 @@ import com.swara.ai.domain.audit.AuditEventEntity
 
 /**
  * SwaraDatabase.kt
- * Phase 11: Extended with offline sync entities.
+ * Version 7: adds ReminderEntity + sync fields on NoteEntity/TodoEntity.
  */
 @Database(
     entities = [
@@ -25,6 +25,7 @@ import com.swara.ai.domain.audit.AuditEventEntity
         SyncMetadataEntity::class,
         NoteEntity::class,
         TodoEntity::class,
+        ReminderEntity::class,
         AiUsageEvent::class,
         MockInterviewSessionEntity::class,
         QuizSessionEntity::class,
@@ -35,7 +36,7 @@ import com.swara.ai.domain.audit.AuditEventEntity
         AiResponseCacheEntity::class,
         AuditEventEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class SwaraDatabase : RoomDatabase() {
@@ -47,6 +48,7 @@ abstract class SwaraDatabase : RoomDatabase() {
     abstract fun syncMetadataDao(): SyncMetadataDao
     abstract fun noteDao(): NoteDao
     abstract fun todoDao(): TodoDao
+    abstract fun reminderDao(): ReminderDao
     abstract fun aiUsageDao(): AiUsageDao
     abstract fun mockInterviewDao(): MockInterviewDao
     abstract fun quizSessionDao(): QuizSessionDao
@@ -57,4 +59,3 @@ abstract class SwaraDatabase : RoomDatabase() {
     abstract fun aiResponseCacheDao(): AiResponseCacheDao
     abstract fun auditEventDao(): AuditEventDao
 }
-

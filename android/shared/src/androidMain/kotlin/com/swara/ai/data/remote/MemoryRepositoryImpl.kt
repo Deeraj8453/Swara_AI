@@ -1,26 +1,29 @@
 package com.swara.ai.data.remote
 
 import android.util.Log
-import com.swara.ai.data.local.TokenStore
 import com.swara.ai.domain.model.Memory
 import com.swara.ai.domain.model.MemorySearchResult
 import com.swara.ai.domain.model.MemoryStats
+import com.swara.ai.domain.repository.AuthRepository
 import com.swara.ai.domain.repository.MemoryRepository
+import com.swara.ai.domain.repository.SettingsRepository
+import com.swara.ai.data.local.TokenStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
+import java.net.URLEncoder
 
 class MemoryRepositoryImpl(
     private val client: OkHttpClient,
     private val baseUrl: String,
-    private val tokenStore: TokenStore
+    private val tokenStore: TokenStore,
+    private val settingsRepository: SettingsRepository? = null,
+    private val authRepository: AuthRepository? = null
 ) : MemoryRepository {
 
     companion object {
@@ -28,64 +31,71 @@ class MemoryRepositoryImpl(
         private const val JSON = "application/json"
     }
 
-    private suspend fun authenticatedRequest(
+    private fun currentBaseUrl(): String =
+        (settingsRepository?.getCurrentBackendBaseUrl() ?: baseUrl).trimEnd('/')
+
+    private suspend fun executeRaw(
         method: String,
         endpoint: String,
         body: JSONObject? = null
-    ): Result<JSONObject> = withContext(Dispatchers.IO) {
-        val token = tokenStore.getAccessToken()
+    ): Result<String> = withContext(Dispatchers.IO) {
+        var token = tokenStore.getAccessToken()
             ?: return@withContext Result.failure(Exception("No auth token"))
 
-        val requestBuilder = Request.Builder()
-            .url("$baseUrl$endpoint")
-            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: "".toRequestBody(JSON.toMediaType()))
-            .addHeader("Authorization", "Bearer $token")
-            .addHeader("Content-Type", JSON)
+        fun buildReq(tok: String): Request {
+            val reqBody = when {
+                method.equals("GET", true) || method.equals("HEAD", true) -> null
+                method.equals("DELETE", true) && body == null -> null
+                else -> (body?.toString() ?: "{}").toRequestBody(JSON.toMediaType())
+            }
+            return Request.Builder()
+                .url("${currentBaseUrl()}$endpoint")
+                .method(method, reqBody)
+                .addHeader("Authorization", "Bearer $tok")
+                .addHeader("Content-Type", JSON)
+                .build()
+        }
 
         try {
-            client.newCall(requestBuilder.build()).execute().use { response ->
+            client.newCall(buildReq(token)).execute().use { response ->
+                if (response.code == 401 && authRepository != null && authRepository.refreshToken().isSuccess) {
+                    val refreshedToken = tokenStore.getAccessToken()
+                    if (refreshedToken != null) {
+                        client.newCall(buildReq(refreshedToken)).execute().use { retryResp ->
+                            val retryBody = retryResp.body?.string() ?: ""
+                            if (!retryResp.isSuccessful) {
+                                return@withContext Result.failure(Exception("HTTP ${retryResp.code}: $retryBody"))
+                            }
+                            return@withContext Result.success(retryBody)
+                        }
+                    }
+                }
                 val responseBody = response.body?.string() ?: ""
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(Exception("HTTP ${response.code}: $responseBody"))
                 }
-                if (responseBody.isEmpty()) {
-                    return@withContext Result.success(JSONObject())
-                }
-                Result.success(JSONObject(responseBody))
+                Result.success(responseBody)
             }
         } catch (e: Exception) {
+            Log.e(TAG, "Memory request failed ($method $endpoint): ${e.message}")
             Result.failure(e)
         }
+    }
+
+    private suspend fun authenticatedRequest(
+        method: String,
+        endpoint: String,
+        body: JSONObject? = null
+    ): Result<JSONObject> = executeRaw(method, endpoint, body).mapCatching { raw ->
+        if (raw.isBlank()) JSONObject() else JSONObject(raw)
     }
 
     private suspend fun authenticatedRequestList(
         method: String,
         endpoint: String,
         body: JSONObject? = null
-    ): Result<JSONArray> = withContext(Dispatchers.IO) {
-        val token = tokenStore.getAccessToken()
-            ?: return@withContext Result.failure(Exception("No auth token"))
-
-        val requestBuilder = Request.Builder()
-            .url("$baseUrl$endpoint")
-            .method(method, body?.toString()?.toRequestBody(JSON.toMediaType()) ?: "".toRequestBody(JSON.toMediaType()))
-            .addHeader("Authorization", "Bearer $token")
-            .addHeader("Content-Type", JSON)
-
-        try {
-            client.newCall(requestBuilder.build()).execute().use { response ->
-                val responseBody = response.body?.string() ?: ""
-                if (!response.isSuccessful) {
-                    return@withContext Result.failure(Exception("HTTP ${response.code}: $responseBody"))
-                }
-                if (responseBody.isEmpty()) {
-                    return@withContext Result.success(JSONArray())
-                }
-                Result.success(JSONArray(responseBody))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<JSONArray> = executeRaw(method, endpoint, body).mapCatching { raw ->
+        if (raw.isBlank()) JSONArray() else JSONArray(raw)
     }
 
     override suspend fun getMemories(
@@ -95,17 +105,15 @@ class MemoryRepositoryImpl(
         status: String?,
         sensitivity: String?
     ): Result<MemorySearchResult> = withContext(Dispatchers.IO) {
-        var endpoint = "/api/v1/memories?limit=$limit&page=$page"
-        if (type != null) endpoint += "&type=$type"
-        if (status != null) endpoint += "&status=$status"
-        if (sensitivity != null) endpoint += "&sensitivity=$sensitivity"
+        var endpoint = "/api/v1/memories/?limit=$limit&page=$page"
+        if (type != null) endpoint += "&type=${URLEncoder.encode(type, "UTF-8")}"
+        if (status != null) endpoint += "&status=${URLEncoder.encode(status, "UTF-8")}"
+        if (sensitivity != null) endpoint += "&sensitivity=${URLEncoder.encode(sensitivity, "UTF-8")}"
 
         authenticatedRequest("GET", endpoint).mapCatching { json ->
             val memoriesArray = json.getJSONArray("memories")
-            val memories = mutableListOf<Memory>()
-            for (i in 0 until memoriesArray.length()) {
-                val obj = memoriesArray.getJSONObject(i)
-                memories.add(parseMemory(obj))
+            val memories = (0 until memoriesArray.length()).map { i ->
+                parseMemory(memoriesArray.getJSONObject(i))
             }
             MemorySearchResult(
                 memories = memories,
@@ -118,7 +126,7 @@ class MemoryRepositoryImpl(
 
     override suspend fun getMemory(id: String): Result<Memory> = withContext(Dispatchers.IO) {
         authenticatedRequest("GET", "/api/v1/memories/$id").mapCatching { json ->
-            parseMemory(json.getJSONObject("memory"))
+            parseMemory(json.optJSONObject("memory") ?: json)
         }
     }
 
@@ -128,18 +136,16 @@ class MemoryRepositoryImpl(
         type: String?,
         sensitivity: String?
     ): Result<List<Memory>> = withContext(Dispatchers.IO) {
-        val requestBody = JSONObject().apply {
-            put("query", query)
-            put("top_k", limit)
-            type?.let { put("memory_type", it) }
-            sensitivity?.let { put("min_similarity", 0.0) } // Note: backend uses min_similarity not sensitivity
-        }
-        authenticatedRequest("POST", "/api/v1/memories/search", requestBody).mapCatching { json ->
-            val resultsArray = json.getJSONArray("results")
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        var endpoint = "/api/v1/memories/search?query=$encoded&top_k=$limit"
+        type?.let { endpoint += "&memory_type=${URLEncoder.encode(it, "UTF-8")}" }
+
+        authenticatedRequestList("GET", endpoint).mapCatching { resultsArray ->
             val memories = mutableListOf<Memory>()
             for (i in 0 until resultsArray.length()) {
                 val obj = resultsArray.getJSONObject(i)
-                memories.add(parseMemory(obj.getJSONObject("memory")))
+                val memObj = obj.optJSONObject("memory") ?: obj
+                memories.add(parseMemory(memObj))
             }
             memories
         }
@@ -162,10 +168,10 @@ class MemoryRepositoryImpl(
             put("confidence", confidence)
             put("source", source)
             put("keywords", JSONArray(keywords))
-            expiresAt?.let { put("expires_in_days", it) }
+            expiresAt?.toIntOrNull()?.let { put("expires_in_days", it) }
         }
-        authenticatedRequest("POST", "/api/v1/memories", requestBody).mapCatching { json ->
-            parseMemory(json.getJSONObject("memory"))
+        authenticatedRequest("POST", "/api/v1/memories/", requestBody).mapCatching { json ->
+            parseMemory(json.optJSONObject("memory") ?: json)
         }
     }
 
@@ -186,27 +192,25 @@ class MemoryRepositoryImpl(
             confidence?.let { put("confidence", it) }
             keywords?.let { put("keywords", JSONArray(it)) }
             put("version", version)
-            expiresAt?.let { put("expires_in_days", it.toIntOrNull() ?: 0) }
+            expiresAt?.toIntOrNull()?.let { put("expires_in_days", it) }
         }
         authenticatedRequest("PATCH", "/api/v1/memories/$id", requestBody).mapCatching { json ->
-            parseMemory(json.getJSONObject("memory"))
+            parseMemory(json.optJSONObject("memory") ?: json)
         }
     }
 
     override suspend fun deleteMemory(id: String, hardDelete: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
-        val endpoint = "/api/v1/memories/$id?hard_delete=$hardDelete"
-        authenticatedRequest("DELETE", endpoint).mapCatching { Unit }
+        authenticatedRequest("DELETE", "/api/v1/memories/$id?hard_delete=$hardDelete").mapCatching { Unit }
     }
 
     override suspend fun restoreMemory(id: String): Result<Memory> = withContext(Dispatchers.IO) {
         authenticatedRequest("POST", "/api/v1/memories/$id/restore").mapCatching { json ->
-            parseMemory(json.getJSONObject("memory"))
+            parseMemory(json.optJSONObject("memory") ?: json)
         }
     }
 
     override suspend fun deleteAllMemories(hardDelete: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
-        val endpoint = "/api/v1/memories/all?hard_delete=$hardDelete"
-        authenticatedRequest("DELETE", endpoint).mapCatching { Unit }
+        authenticatedRequest("DELETE", "/api/v1/memories/?hard_delete=$hardDelete").mapCatching { Unit }
     }
 
     override suspend fun getStats(): Result<MemoryStats> = withContext(Dispatchers.IO) {
@@ -215,8 +219,8 @@ class MemoryRepositoryImpl(
                 totalMemories = json.getInt("total_memories"),
                 byType = json.getJSONObject("by_type").toMap(),
                 bySensitivity = json.getJSONObject("by_sensitivity").toMap(),
-                oldestMemory = json.optString("oldest_memory", null).takeIf { it.isNotEmpty() },
-                newestMemory = json.optString("newest_memory", null).takeIf { it.isNotEmpty() }
+                oldestMemory = json.optString("oldest_memory").takeIf { it.isNotEmpty() && it != "null" },
+                newestMemory = json.optString("newest_memory").takeIf { it.isNotEmpty() && it != "null" }
             )
         }
     }
@@ -230,30 +234,26 @@ class MemoryRepositoryImpl(
             id = obj.getString("id"),
             type = obj.getString("type"),
             content = obj.getString("content"),
-            summary = obj.optString("summary").takeIf { it.isNotEmpty() },
-            importanceScore = obj.getInt("importance_score"),
-            confidence = obj.getDouble("confidence").toFloat(),
+            summary = obj.optString("summary").takeIf { it.isNotEmpty() && it != "null" },
+            importanceScore = obj.optInt("importance_score", 5),
+            confidence = obj.optDouble("confidence", 1.0).toFloat(),
             source = obj.optString("source", "USER_STATED"),
             keywords = obj.optJSONArray("keywords")?.toStringList() ?: emptyList(),
             status = obj.optString("status", "ACTIVE"),
-            version = obj.getInt("version"),
-            expiresAt = obj.optString("expires_at").takeIf { it.isNotEmpty() },
-            lastAccessedAt = obj.optString("last_accessed_at").takeIf { it.isNotEmpty() },
-            accessCount = obj.getInt("access_count"),
-            createdAt = obj.getString("created_at"),
-            updatedAt = obj.optString("updated_at").takeIf { it.isNotEmpty() }
+            version = obj.optInt("version", 1),
+            expiresAt = obj.optString("expires_at").takeIf { it.isNotEmpty() && it != "null" },
+            lastAccessedAt = obj.optString("last_accessed_at").takeIf { it.isNotEmpty() && it != "null" },
+            accessCount = obj.optInt("access_count", 0),
+            createdAt = obj.optString("created_at", ""),
+            updatedAt = obj.optString("updated_at").takeIf { it.isNotEmpty() && it != "null" }
         )
     }
 
-    private fun JSONArray.toStringList(): List<String> {
-        return (0 until length()).map { getString(it) }
-    }
+    private fun JSONArray.toStringList(): List<String> = (0 until length()).map { getString(it) }
 
     private fun JSONObject.toMap(): Map<String, Int> {
         val map = mutableMapOf<String, Int>()
-        keys().forEach { key ->
-            map[key] = getInt(key)
-        }
+        keys().forEach { key -> map[key] = optInt(key, 0) }
         return map
     }
 }

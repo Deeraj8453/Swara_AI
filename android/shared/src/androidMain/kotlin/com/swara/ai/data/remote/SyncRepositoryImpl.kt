@@ -82,7 +82,13 @@ class SyncWorker(
         const val WORK_NAME = "periodic_sync"
         const val SYNC_INTERVAL_MINUTES = 15L
 
-        fun enqueuePeriodicSync() {
+        fun init(appContext: Context) {
+            context = appContext.applicationContext
+        }
+
+        fun enqueuePeriodicSync(appContext: Context? = null) {
+            appContext?.let { init(it) }
+            if (!::context.isInitialized) return
             val workRequest = PeriodicWorkRequest.Builder(
                 SyncWorker::class.java,
                 SYNC_INTERVAL_MINUTES,
@@ -95,16 +101,19 @@ class SyncWorker(
                 )
                 .build()
 
-            WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(
-                    WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
-                    workRequest
-                )
+            runCatching {
+                WorkManager.getInstance(context)
+                    .enqueueUniquePeriodicWork(
+                        WORK_NAME,
+                        ExistingPeriodicWorkPolicy.KEEP,
+                        workRequest
+                    )
+            }
         }
 
         fun cancelPeriodicSync() {
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+            if (!::context.isInitialized) return
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME) }
         }
 
         private lateinit var context: Context
@@ -204,8 +213,8 @@ class SyncRepositoryImpl(
                 .launchIn(scope)
         }
 
-        // Enqueue periodic WorkManager sync
-        SyncWorker.enqueuePeriodicSync()
+        // Initialize SyncWorker context safely before enqueuing WorkManager work
+        SyncWorker.enqueuePeriodicSync(context)
     }
 
     // ─── Helpers ───────────────────────────────────────────────────────────
@@ -378,7 +387,7 @@ class SyncRepositoryImpl(
             payload.optString("summary")?.let { put("summary", it) }
         }
 
-        val response = authenticatedRequest("POST", "/api/v1/memories", requestBody, userEmail)
+        val response = authenticatedRequest("POST", "/api/v1/memories/", requestBody, userEmail)
         response?.let { json ->
             val serverId = json.optString("id")
             val serverVersion = json.optInt("version", 1)
@@ -572,7 +581,11 @@ class SyncRepositoryImpl(
         userEmail: String
     ): JSONObject? = withContext(Dispatchers.IO) {
         val token = tokenStore.getAccessToken() ?: return@withContext null
-        val okHttpBody = body?.toString()?.toRequestBody("application/json".toMediaType()) ?: "".toRequestBody("application/json".toMediaType())
+        val okHttpBody = when {
+            method.equals("GET", true) || method.equals("HEAD", true) -> null
+            method.equals("DELETE", true) && body == null -> null
+            else -> (body?.toString() ?: "{}").toRequestBody("application/json".toMediaType())
+        }
         val requestBuilder = Request.Builder()
             .url("$baseUrl$endpoint")
             .method(method, okHttpBody)

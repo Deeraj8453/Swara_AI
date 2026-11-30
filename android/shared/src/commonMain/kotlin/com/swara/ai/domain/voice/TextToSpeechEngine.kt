@@ -7,6 +7,8 @@ interface TextToSpeechEngine {
     val error: StateFlow<String?>
 
     fun speak(text: String, languageCode: String = "en-US")
+    fun configureSpeech(speechRate: Float, pitch: Float) {}
+    fun isLanguageSupported(languageCode: String): Boolean = true
     fun stop()
     fun destroy()
 }

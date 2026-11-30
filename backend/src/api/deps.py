@@ -13,7 +13,7 @@ from src.services import user as crud_user
 from src.core.redis_client import redis_client
 
 reusable_oauth2 = OAuth2PasswordBearer(
-    tokenUrl=f"{settings.API_V1_STR}/login/access-token"
+    tokenUrl=f"{settings.API_V1_STR}/auth/login/access-token"
 )
 
 async def get_current_user(

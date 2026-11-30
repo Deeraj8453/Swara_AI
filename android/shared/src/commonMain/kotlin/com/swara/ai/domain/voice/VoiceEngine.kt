@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface VoiceEngine {
     val state: StateFlow<VoiceState>
-    
+
     val sttEngine: SpeechToTextEngine
     val ttsEngine: TextToSpeechEngine
     val audioFocusManager: AudioFocusManager
@@ -21,10 +21,12 @@ interface VoiceEngine {
     fun stopListening()
 
     /**
-     * Speak [text] using TTS.
-     * Queues text if already speaking.
+     * Speak [text] using TTS in the active user language.
      */
     fun speak(text: String)
+
+    /** Speak [text] in a specific BCP-47 language tag (e.g. kn-IN, hi-IN, en-US). */
+    fun speak(text: String, languageCode: String) = speak(text)
 
     /** Stop any current or queued speech immediately. */
     fun stopSpeaking()

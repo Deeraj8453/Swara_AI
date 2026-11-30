@@ -6,7 +6,6 @@ import com.swara.ai.domain.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 sealed interface SplashState {
@@ -27,8 +26,8 @@ class SplashViewModel(
 
     private fun checkAuth() {
         viewModelScope.launch {
-            val isAuthenticated = authRepository.isAuthenticated.first()
-            if (isAuthenticated) {
+            val valid = authRepository.validateSession().getOrDefault(false)
+            if (valid) {
                 _uiState.value = SplashState.Navigate("home")
             } else {
                 _uiState.value = SplashState.Navigate("login")

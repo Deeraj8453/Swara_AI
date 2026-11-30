@@ -1,16 +1,20 @@
 """
-WebSocket chat stream tests.
-Mocks the AIRouter to avoid any real API calls or Redis connections.
-Uses a minimal test_app with a no-op lifespan to bypass Redis/FastAPILimiter startup.
+WebSocket chat stream tests (/api/v1/chat/ws/stream).
+Verifies auth, ping/pong, multilingual intent execution, streaming demo fallback, and DB persistence.
 """
-import pytest
+import uuid
 from contextlib import asynccontextmanager
-from unittest.mock import patch, AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
+from src.api.deps import get_db
 from src.api.routes import api_router
 from src.core.config import settings
+from src.core.security import create_tokens
+from src.models.user import User
 
 
 @asynccontextmanager
@@ -18,37 +22,51 @@ async def _noop_lifespan(app):
     yield
 
 
-def _make_test_app() -> FastAPI:
-    """Create an isolated FastAPI app without Redis startup."""
+def _make_test_app(db_override) -> FastAPI:
     test_app = FastAPI(lifespan=_noop_lifespan)
     test_app.include_router(api_router, prefix=settings.API_V1_STR)
+    test_app.dependency_overrides[get_db] = db_override
     return test_app
 
-@pytest.mark.skip(reason="Requires full database mocking now")
-def test_websocket_stream():
-    """WebSocket /chat/ws/stream yields token frames and a turn_complete event."""
 
-    async def mock_route_and_stream(self, system_prompt, history, user_input):
-        yield "Hello"
-        yield " world"
+def test_websocket_stream_and_ping_pong():
+    user = User(
+        id=uuid.uuid4(),
+        email="wsuser@example.com",
+        hashed_password="x",
+        full_name="WS User",
+        preferred_language="en-US",
+        timezone="Asia/Kolkata",
+        is_active=True,
+    )
 
-    def _mock_init(self):
-        """Skip GeminiProvider construction — no API key needed in tests."""
-        pass
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = None
+    mock_result.scalars.return_value.all.return_value = []
+    mock_db.execute = AsyncMock(return_value=mock_result)
 
-    test_app = _make_test_app()
+    async def _override_db():
+        yield mock_db
 
-    with patch("src.ai.router.AIRouter.__init__", _mock_init), \
-         patch("src.ai.router.AIRouter.route_and_stream", mock_route_and_stream):
+    test_app = _make_test_app(_override_db)
+    access_token, _ = create_tokens(user.email)
+
+    with patch("src.api.endpoints.chat.crud_user.get_by_email", new_callable=AsyncMock, return_value=user):
         with TestClient(test_app) as tc:
-            with tc.websocket_connect("/api/v1/chat/ws/stream") as ws:
-                ws.send_json({"text": "Hello AI!"})
+            with tc.websocket_connect(f"/api/v1/chat/ws/stream?token={access_token}") as ws:
+                # 1. Ping/pong heartbeat
+                ws.send_json({"type": "ping"})
+                pong = ws.receive_json()
+                assert pong == {"type": "pong"}
 
+                # 2. General demo-mode chat (no GEMINI_API_KEY)
+                ws.send_json({"text": "Hello Swara, how are you?", "preferred_language": "en-US"})
                 frame1 = ws.receive_json()
-                assert frame1.get("token") == "Hello", f"Unexpected frame1: {frame1}"
+                assert "token" in frame1
+                assert "demo mode" in frame1["token"].lower() or "hello" in frame1["token"].lower()
 
                 frame2 = ws.receive_json()
-                assert frame2.get("token") == " world", f"Unexpected frame2: {frame2}"
-
-                frame3 = ws.receive_json()
-                assert frame3.get("event") == "turn_complete", f"Unexpected frame3: {frame3}"
+                assert frame2.get("event") == "turn_complete"
+                assert frame2.get("intent") == "GENERAL_CHAT"

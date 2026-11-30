@@ -4,27 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.swara.ai.domain.agent.AgentOrchestrator
 import com.swara.ai.domain.agent.PersonaEngine
-import com.swara.ai.domain.repository.MemoryRepository
+import com.swara.ai.domain.repository.AuthRepository
+import com.swara.ai.domain.repository.ChatMemoryRepository
+import com.swara.ai.domain.repository.ProductivityRepository
 import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.domain.repository.StreamingChatRepository
 import com.swara.ai.domain.voice.VoiceEngine
 import com.swara.ai.domain.voice.VoiceIdentityRepository
+import kotlinx.coroutines.launch
 
 /**
  * ChatViewModel.kt
  *
- * Thin Android lifecycle wrapper around the shared [ChatPresenter].
- * All business logic lives in [ChatPresenter] (commonMain).
- * This class only wires the viewModelScope and exposes the presenter.
+ * Bridges shared [ChatPresenter] to Android ViewModel lifecycle, local reminder scheduling,
+ * and backend user preference sync.
  */
 class ChatViewModel(
     settingsRepository: SettingsRepository,
     personaEngine: PersonaEngine,
     agentOrchestrator: AgentOrchestrator,
-    memoryRepository: MemoryRepository,
+    memoryRepository: ChatMemoryRepository,
     voiceEngine: VoiceEngine,
     streamingChatRepository: StreamingChatRepository,
-    voiceIdentityRepository: VoiceIdentityRepository
+    voiceIdentityRepository: VoiceIdentityRepository,
+    private val productivityRepository: ProductivityRepository? = null,
+    private val authRepository: AuthRepository? = null
 ) : ViewModel() {
 
     val presenter = ChatPresenter(
@@ -35,10 +39,25 @@ class ChatViewModel(
         voiceEngine = voiceEngine,
         streamingChatRepository = streamingChatRepository,
         voiceIdentityRepository = voiceIdentityRepository,
-        scope = viewModelScope
+        scope = viewModelScope,
+        onActionResult = { intent, actionJson ->
+            if (intent == "CREATE_REMINDER" || intent == "UPDATE_REMINDER") {
+                viewModelScope.launch {
+                    productivityRepository?.scheduleLocalReminderFromAction(actionJson)
+                }
+            } else if (intent == "CREATE_NOTE") {
+                viewModelScope.launch { productivityRepository?.refreshNotes() }
+            } else if (intent == "CREATE_TASK" || intent == "COMPLETE_TASK") {
+                viewModelScope.launch { productivityRepository?.refreshTodos() }
+            }
+        },
+        onLanguageSelected = { langTag ->
+            viewModelScope.launch {
+                runCatching { authRepository?.updateUserProfile(preferredLanguage = langTag) }
+            }
+        }
     )
 
-    /** Relay from MainActivity when wake word service fires. */
     fun onWakeWordTriggered() = presenter.onWakeWordTriggered()
 
     override fun onCleared() {

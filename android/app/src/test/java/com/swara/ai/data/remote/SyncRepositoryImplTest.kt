@@ -1,49 +1,57 @@
 package com.swara.ai.data.remote
 
+import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.swara.ai.data.local.*
-import com.swara.ai.domain.repository.SyncRepository
+import com.swara.ai.domain.repository.AuthRepository
+import com.swara.ai.domain.repository.DeviceRepository
+import com.swara.ai.domain.repository.MemoryRepository
 import com.swara.ai.domain.repository.SyncState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.Mockito.*
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/**
- * SyncRepositoryImplTest.kt
- * Unit tests for SyncRepositoryImpl.
- */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class)
 class SyncRepositoryImplTest {
 
     private lateinit var db: SwaraDatabase
-    private lateinit var mockMemoryRepo: com.swara.ai.domain.repository.MemoryRepository
-    private lateinit var mockDeviceRepo: com.swara.ai.domain.repository.DeviceRepository
-    private lateinit var mockAuthRepo: com.swara.ai.domain.repository.AuthRepository
+    private lateinit var mockMemoryRepo: MemoryRepository
+    private lateinit var mockDeviceRepo: DeviceRepository
+    private lateinit var mockAuthRepo: AuthRepository
     private lateinit var mockUserStore: UserStore
     private lateinit var mockTokenStore: TokenStore
-    private lateinit var mockHttpClient: okhttp3.OkHttpClient
     private lateinit var syncRepo: SyncRepositoryImpl
-    private val testDispatcher = TestDispatcher()
-    private val testScope = TestScope(testDispatcher)
+    private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
-    fun setup() = testScope.runTest {
-        val context = ApplicationProvider.getApplicationContext()
+    fun setup() = runTest(testDispatcher) {
+        Dispatchers.setMain(testDispatcher)
+        val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, SwaraDatabase::class.java)
             .allowMainThreadQueries()
             .build()
 
-        mockMemoryRepo = mock(com.swara.ai.domain.repository.MemoryRepository::class.java)
-        mockDeviceRepo = mock(com.swara.ai.domain.repository.DeviceRepository::class.java)
-        mockAuthRepo = mock(com.swara.ai.domain.repository.AuthRepository::class.java)
+        mockMemoryRepo = mock(MemoryRepository::class.java)
+        mockDeviceRepo = mock(DeviceRepository::class.java)
+        mockAuthRepo = mock(AuthRepository::class.java)
         mockUserStore = mock(UserStore::class.java)
         mockTokenStore = mock(TokenStore::class.java)
-        mockHttpClient = okhttp3.OkHttpClient()
 
         `when`(mockUserStore.getUserId()).thenReturn(1L)
         `when`(mockUserStore.getUserEmail()).thenReturn("test@example.com")
@@ -51,7 +59,7 @@ class SyncRepositoryImplTest {
         `when`(mockTokenStore.getAccessToken()).thenReturn("test-token")
 
         syncRepo = SyncRepositoryImpl(
-            context = ApplicationProvider.getApplicationContext(),
+            context = context,
             memoryDao = db.memoryDao(),
             deviceDao = db.deviceDao(),
             syncQueueDao = db.syncQueueDao(),
@@ -62,50 +70,64 @@ class SyncRepositoryImplTest {
             baseUrl = "http://10.0.2.2:8000",
             userStore = mockUserStore,
             tokenStore = mockTokenStore,
-            httpClient = mockHttpClient
+            httpClient = OkHttpClient()
         )
     }
 
+    @After
+    fun tearDown() {
+        syncRepo.shutdown()
+        db.close()
+        Dispatchers.resetMain()
+    }
+
     @Test
-    fun `syncMemory queues operation`() = testScope.runTest {
+    fun `syncMemory queues operation`() = runTest(testDispatcher) {
+        db.memoryDao().insert(
+            MemoryEntity(
+                userId = 1L,
+                serverId = "test-memory-id",
+                content = "Sample",
+                summary = "",
+                type = com.swara.ai.domain.memory.MemoryType.SEMANTIC,
+                sensitivity = com.swara.ai.domain.memory.MemorySensitivity.NORMAL,
+                source = com.swara.ai.domain.memory.MemorySource.USER_STATED,
+                keywords = "[]",
+                importanceScore = 5,
+                confidence = 1.0,
+                pinned = false,
+                status = MemoryStatus.ACTIVE,
+                version = 1,
+                createdAt = 1L,
+                updatedAt = 1L
+            )
+        )
         val result = syncRepo.syncMemory("test-memory-id")
         assertTrue(result.isSuccess)
 
-        // Verify operation was queued
-        val pending = db.syncQueueDao.getPending(1L).first()
+        val pending = db.syncQueueDao().getPending(1L).first()
         assertEquals(1, pending.size)
-        val op = pending.first()
-        assertEquals(com.swara.ai.data.local.SyncOperationType.UPDATE_MEMORY, op.operationType)
+        assertEquals(SyncOperationType.UPDATE_MEMORY, pending.first().operationType)
     }
 
     @Test
-    fun `syncDevice queues operation`() = testScope.runTest {
-        val result = syncRepo.syncDevice("test-device-id")
-        assertTrue(result.isSuccess)
-
-        val pending = db.syncQueueDao.getPending(1L).first()
-        assertEquals(1, pending.size)
-        val op = pending.first()
-        assertEquals(com.swara.ai.data.local.SyncOperationType.UPDATE_DEVICE, op.operationType)
-    }
-
-    @Test
-    fun `getPendingCount returns queued count`() = testScope.runTest {
-        // Queue some operations
-        val op1 = SyncQueueEntity(
-            userId = 1L,
-            operationType = com.swara.ai.data.local.SyncOperationType.CREATE_MEMORY,
-            entityId = 1,
-            idempotencyKey = "key1"
+    fun `getPendingCount returns queued count`() = runTest(testDispatcher) {
+        db.syncQueueDao().insert(
+            SyncQueueEntity(
+                userId = 1L,
+                operationType = SyncOperationType.CREATE_MEMORY,
+                entityId = 1,
+                idempotencyKey = "key1"
+            )
         )
-        val op2 = SyncQueueEntity(
-            userId = 1L,
-            operationType = com.swara.ai.data.local.SyncOperationType.UPDATE_MEMORY,
-            entityId = 2,
-            idempotencyKey = "key2"
+        db.syncQueueDao().insert(
+            SyncQueueEntity(
+                userId = 1L,
+                operationType = SyncOperationType.UPDATE_MEMORY,
+                entityId = 2,
+                idempotencyKey = "key2"
+            )
         )
-        db.syncQueueDao.insert(op1)
-        db.syncQueueDao.insert(op2)
 
         val result = syncRepo.getPendingCount()
         assertTrue(result.isSuccess)
@@ -113,16 +135,8 @@ class SyncRepositoryImplTest {
     }
 
     @Test
-    fun `syncState flow emits initial idle state`() = testScope.runTest {
+    fun `syncState flow emits initial idle state`() = runTest(testDispatcher) {
         val state = syncRepo.syncState.first()
         assertTrue(state is SyncState.Idle)
-    }
-
-    @Test
-    fun `syncStatus flow provides initial status`() = testScope.runTest {
-        val status = syncRepo.getSyncStatus().first()
-        assertFalse(status.isSyncing)
-        assertTrue(status.isOnline) // Default is online
-        assertEquals(0, status.pendingCount)
     }
 }

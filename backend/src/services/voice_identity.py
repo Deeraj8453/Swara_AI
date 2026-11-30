@@ -1,15 +1,20 @@
 import uuid
 import base64
 import hashlib
-import secrets
+import json
+import logging
 from datetime import datetime, timedelta, timezone
-from typing import Optional, List, Tuple
+from typing import Optional, List
+from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import delete
 
+from src.core.config import settings
+from src.core.redis_client import redis_client
 from src.models.voice_identity import VoiceIdentityProfile
 from src.models.user import User
+
+logger = logging.getLogger("swara.voice_identity")
 from src.schemas.voice_identity import (
     VoiceIdentityStatus,
     VerificationState,
@@ -48,9 +53,62 @@ class EnrollmentSession:
     def is_complete(self) -> bool:
         return len(self.samples) >= voice_policy.ENROLLMENT_MIN_SAMPLES
 
+    def to_json(self) -> str:
+        return json.dumps({
+            "session_id": str(self.session_id),
+            "user_id": str(self.user_id),
+            "provider": self.provider,
+            "samples": [base64.b64encode(s).decode("ascii") for s in self.samples],
+            "created_at": self.created_at.isoformat(),
+            "expires_at": self.expires_at.isoformat(),
+        })
 
-# In-memory session store (replace with Redis in production)
+    @classmethod
+    def from_json(cls, raw: str) -> "EnrollmentSession":
+        data = json.loads(raw)
+        obj = cls(uuid.UUID(data["user_id"]), data["provider"])
+        obj.session_id = uuid.UUID(data["session_id"])
+        obj.samples = [base64.b64decode(s) for s in data.get("samples", [])]
+        obj.created_at = datetime.fromisoformat(data["created_at"])
+        obj.expires_at = datetime.fromisoformat(data["expires_at"])
+        return obj
+
+
+# In-process fallback store (used alongside Redis when Redis is unavailable)
 _enrollment_sessions: dict[uuid.UUID, EnrollmentSession] = {}
+
+
+def _enrollment_redis_key(session_id: uuid.UUID) -> str:
+    return f"voice_enroll:{session_id}"
+
+
+async def _save_enrollment_session(session: EnrollmentSession) -> None:
+    _enrollment_sessions[session.session_id] = session
+    ttl = max(60, int((session.expires_at - datetime.now(timezone.utc)).total_seconds()))
+    await redis_client.setex(_enrollment_redis_key(session.session_id), ttl, session.to_json())
+
+
+async def _load_enrollment_session(session_id: uuid.UUID) -> Optional[EnrollmentSession]:
+    _cleanup_expired_sessions()
+    if session_id in _enrollment_sessions:
+        return _enrollment_sessions[session_id]
+    raw = await redis_client.get(_enrollment_redis_key(session_id))
+    if not raw:
+        return None
+    try:
+        session = EnrollmentSession.from_json(raw)
+        if session.is_expired():
+            await _delete_enrollment_session(session_id)
+            return None
+        _enrollment_sessions[session_id] = session
+        return session
+    except Exception:
+        return None
+
+
+async def _delete_enrollment_session(session_id: uuid.UUID) -> None:
+    _enrollment_sessions.pop(session_id, None)
+    await redis_client.delete(_enrollment_redis_key(session_id))
 
 
 def _cleanup_expired_sessions() -> None:
@@ -92,7 +150,7 @@ class VoiceIdentityService:
         # Create enrollment session
         session = EnrollmentSession(user.id, request.provider)
         _cleanup_expired_sessions()
-        _enrollment_sessions[session.session_id] = session
+        await _save_enrollment_session(session)
 
         return EnrollmentStartResponse(
             session_id=session.session_id,
@@ -105,9 +163,7 @@ class VoiceIdentityService:
         request: EnrollmentSampleRequest
     ) -> EnrollmentSampleResponse:
         """Submit a voice sample for enrollment."""
-        _cleanup_expired_sessions()
-        
-        session = _enrollment_sessions.get(request.session_id)
+        session = await _load_enrollment_session(request.session_id)
         if not session:
             raise ValueError("Enrollment session not found or expired")
         if session.user_id != user.id:
@@ -129,8 +185,9 @@ class VoiceIdentityService:
         if not is_valid:
             raise ValueError(error)
 
-        # Store sample
+        # Store sample (discard raw PCM on completion/TTL)
         session.samples.append(audio_data)
+        await _save_enrollment_session(session)
         sample_index = len(session.samples)
 
         # Calculate provisional quality score
@@ -148,9 +205,7 @@ class VoiceIdentityService:
         request: EnrollmentCompleteRequest
     ) -> EnrollmentCompleteResponse:
         """Complete enrollment and generate speaker embedding."""
-        _cleanup_expired_sessions()
-        
-        session = _enrollment_sessions.get(request.session_id)
+        session = await _load_enrollment_session(request.session_id)
         if not session:
             raise ValueError("Enrollment session not found or expired")
         if session.user_id != user.id:
@@ -197,7 +252,7 @@ class VoiceIdentityService:
         await self.db.refresh(profile)
 
         # Clean up session
-        del _enrollment_sessions[request.session_id]
+        await _delete_enrollment_session(request.session_id)
 
         return EnrollmentCompleteResponse(
             voice_identity=await self._profile_to_response(profile),
@@ -206,11 +261,10 @@ class VoiceIdentityService:
 
     async def cancel_enrollment(self, user: User, session_id: uuid.UUID) -> VoiceIdentityDeleteResponse:
         """Cancel an enrollment session."""
-        _cleanup_expired_sessions()
-        session = _enrollment_sessions.get(session_id)
+        session = await _load_enrollment_session(session_id)
         if not session or session.user_id != user.id:
             raise ValueError("Session not found")
-        del _enrollment_sessions[session_id]
+        await _delete_enrollment_session(session_id)
         return VoiceIdentityDeleteResponse(message="Enrollment cancelled")
 
     # ─── Verification ──────────────────────────────────────────────────────────
@@ -372,21 +426,21 @@ class VoiceIdentityService:
         avg_rms = total_rms / len(samples)
         return min(1.0, avg_rms / 5000.0)
 
+    def _derive_fernet(self, user_id: uuid.UUID) -> Fernet:
+        digest = hashlib.sha256(f"{settings.SECRET_KEY}:{user_id}".encode("utf-8")).digest()
+        return Fernet(base64.urlsafe_b64encode(digest))
+
     def _encrypt_embedding(self, embedding: bytes, user_id: uuid.UUID) -> bytes:
-        """
-        Encrypt embedding for storage.
-        
-        PLACEHOLDER: In production, use proper encryption (e.g., Fernet with user-specific key
-        derived from master key + user_id, or hardware-backed keystore).
-        """
-        # Simple XOR with user-specific key (NOT SECURE - replace with real encryption)
-        key = hashlib.sha256(str(user_id).encode() + b"swara_embedding_key").digest()
-        encrypted = bytes(a ^ b for a, b in zip(embedding, key * (len(embedding) // len(key) + 1)))
-        return encrypted
+        """Encrypt speaker embedding using authenticated Fernet (AES-CBC + HMAC) bound to user_id."""
+        return self._derive_fernet(user_id).encrypt(embedding)
 
     def _decrypt_embedding(self, encrypted: bytes, user_id: uuid.UUID) -> bytes:
-        """Decrypt embedding (XOR is symmetric)."""
-        return self._encrypt_embedding(encrypted, user_id)
+        """Decrypt user-bound Fernet ciphertext; returns empty bytes on tampering or wrong user."""
+        try:
+            return self._derive_fernet(user_id).decrypt(encrypted)
+        except InvalidToken:
+            logger.warning("Failed to decrypt voice embedding for user %s", user_id)
+            return b""
 
     def _compare_embeddings(self, emb1: bytes, emb2: bytes) -> float:
         """
