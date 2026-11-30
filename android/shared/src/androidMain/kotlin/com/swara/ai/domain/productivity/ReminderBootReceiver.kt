@@ -3,18 +3,15 @@ package com.swara.ai.domain.productivity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.swara.ai.data.local.SwaraDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * Reschedules pending reminders after device reboot, time change, or timezone change.
  */
-class ReminderBootReceiver : BroadcastReceiver(), KoinComponent {
-
-    private val coordinator: ReminderAlarmCoordinator by inject()
+class ReminderBootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -25,7 +22,11 @@ class ReminderBootReceiver : BroadcastReceiver(), KoinComponent {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    coordinator.rescheduleAllPending()
+                    val scheduler = AndroidReminderScheduler(
+                        context = context,
+                        reminderDao = SwaraDatabase.getInstance(context).reminderDao()
+                    )
+                    scheduler.rescheduleAllPending()
                 } finally {
                     pendingResult.finish()
                 }

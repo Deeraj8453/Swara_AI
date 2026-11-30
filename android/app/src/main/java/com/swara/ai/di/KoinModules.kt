@@ -198,11 +198,7 @@ val appModule = module {
 
     // ── Database & DAOs ───────────────────────────────────────────────────────
     single<SwaraDatabase> {
-        androidx.room.Room.databaseBuilder(
-            androidContext(),
-            SwaraDatabase::class.java,
-            "swara.db"
-        ).fallbackToDestructiveMigration().build()
+        SwaraDatabase.getInstance(androidContext())
     }
     single { get<SwaraDatabase>().memoryDao() }
     single { get<SwaraDatabase>().conversationDao() }

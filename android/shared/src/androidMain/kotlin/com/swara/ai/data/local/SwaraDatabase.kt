@@ -1,6 +1,8 @@
 package com.swara.ai.data.local
 
+import android.content.Context
 import androidx.room.Database
+import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.swara.ai.domain.ai.AiResponseCacheDao
 import com.swara.ai.domain.ai.AiResponseCacheEntity
@@ -58,4 +60,19 @@ abstract class SwaraDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
     abstract fun aiResponseCacheDao(): AiResponseCacheDao
     abstract fun auditEventDao(): AuditEventDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: SwaraDatabase? = null
+
+        fun getInstance(context: Context): SwaraDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    SwaraDatabase::class.java,
+                    "swara.db"
+                ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
+            }
+        }
+    }
 }

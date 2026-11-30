@@ -268,6 +268,15 @@ class ChatPresenter(
                     isStreaming = false
                 )
             }
+            is OwnerIdentityState.Enrolling,
+            OwnerIdentityState.Verifying -> {
+                _messages.value = _messages.value + ChatMessage(
+                    id = generateMessageId(),
+                    role = "assistant",
+                    content = "Checking owner voice identity…",
+                    isStreaming = false
+                )
+            }
             is OwnerIdentityState.Denied -> {
                 _messages.value = _messages.value + ChatMessage(
                     id = generateMessageId(),

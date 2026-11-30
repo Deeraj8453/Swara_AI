@@ -11,20 +11,16 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.swara.ai.data.local.ReminderDao
+import com.swara.ai.data.local.SwaraDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * Fires notifications for scheduled SWARA AI alarms and voice/local reminders,
  * updating reminder status cleanly in Room.
  */
-class AlarmBroadcastReceiver : BroadcastReceiver(), KoinComponent {
-
-    private val reminderDao: ReminderDao by inject()
+class AlarmBroadcastReceiver : BroadcastReceiver() {
 
     companion object {
         private const val ALARM_CHANNEL_ID = "alarm_channel"
@@ -86,6 +82,7 @@ class AlarmBroadcastReceiver : BroadcastReceiver(), KoinComponent {
                 val title = intent.getStringExtra(AndroidReminderScheduler.EXTRA_REMINDER_TITLE) ?: "Reminder"
                 val message = intent.getStringExtra(AndroidReminderScheduler.EXTRA_REMINDER_MESSAGE) ?: title
                 val pendingResult = goAsync()
+                val reminderDao = SwaraDatabase.getInstance(context).reminderDao()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         val existing = reminderDao.getById(reminderId)

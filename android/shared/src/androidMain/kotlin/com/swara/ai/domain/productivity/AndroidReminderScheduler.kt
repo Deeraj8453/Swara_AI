@@ -16,10 +16,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.swara.ai.data.local.ReminderDao
+import com.swara.ai.data.local.SwaraDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import java.util.concurrent.TimeUnit
 
 /**
@@ -46,57 +45,63 @@ class AndroidReminderScheduler(
         title: String,
         message: String,
         triggerAtUtcMs: Long
-    ) = withContext(Dispatchers.IO) {
-        val delayMs = (triggerAtUtcMs - System.currentTimeMillis()).coerceAtLeast(1_000L)
-        val pendingIntent = buildPendingIntent(reminderId, title, message)
+    ) {
+        withContext(Dispatchers.IO) {
+            val delayMs = (triggerAtUtcMs - System.currentTimeMillis()).coerceAtLeast(1_000L)
+            val pendingIntent = buildPendingIntent(reminderId, title, message)
 
-        // 1. Primary AlarmManager scheduling (exact when allowed, inexact fallback when not)
-        try {
-            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                alarmManager.canScheduleExactAlarms()
-            } else {
-                true
-            }
-            if (canExact) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtUtcMs, pendingIntent)
-            } else {
+            // 1. Primary AlarmManager scheduling (exact when allowed, inexact fallback when not)
+            try {
+                val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    alarmManager.canScheduleExactAlarms()
+                } else {
+                    true
+                }
+                if (canExact) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtUtcMs, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtUtcMs, pendingIntent)
+                }
+                Log.i(TAG, "Scheduled reminder alarm '$title' in ${delayMs / 1000}s")
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Exact alarm denied, relying on inexact/WorkManager: ${e.message}")
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtUtcMs, pendingIntent)
             }
-            Log.i(TAG, "Scheduled reminder alarm '$title' in ${delayMs / 1000}s")
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Exact alarm denied, relying on inexact/WorkManager: ${e.message}")
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtUtcMs, pendingIntent)
+
+            // 2. WorkManager safety backup in case OEM kills alarms
+            val data = Data.Builder()
+                .putString(EXTRA_REMINDER_ID, reminderId)
+                .putString(EXTRA_REMINDER_TITLE, title)
+                .putString(EXTRA_REMINDER_MESSAGE, message)
+                .build()
+
+            val work = OneTimeWorkRequestBuilder<ReminderFallbackWorker>()
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setInputData(data)
+                .build()
+
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork("reminder_$reminderId", ExistingWorkPolicy.REPLACE, work)
         }
-
-        // 2. WorkManager safety backup in case OEM kills alarms
-        val data = Data.Builder()
-            .putString(EXTRA_REMINDER_ID, reminderId)
-            .putString(EXTRA_REMINDER_TITLE, title)
-            .putString(EXTRA_REMINDER_MESSAGE, message)
-            .build()
-
-        val work = OneTimeWorkRequestBuilder<ReminderFallbackWorker>()
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .setInputData(data)
-            .build()
-
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork("reminder_$reminderId", ExistingWorkPolicy.REPLACE, work)
     }
 
-    override suspend fun cancelReminder(reminderId: String) = withContext(Dispatchers.IO) {
-        val pending = buildPendingIntent(reminderId, "", "")
-        alarmManager.cancel(pending)
-        pending.cancel()
-        WorkManager.getInstance(context).cancelUniqueWork("reminder_$reminderId")
+    override suspend fun cancelReminder(reminderId: String) {
+        withContext(Dispatchers.IO) {
+            val pending = buildPendingIntent(reminderId, "", "")
+            alarmManager.cancel(pending)
+            pending.cancel()
+            WorkManager.getInstance(context).cancelUniqueWork("reminder_$reminderId")
+        }
     }
 
-    override suspend fun rescheduleAllPending() = withContext(Dispatchers.IO) {
-        val pendingList = reminderDao.getPending()
-        val now = System.currentTimeMillis()
-        for (reminder in pendingList) {
-            val targetMs = if (reminder.triggerAtUtcMs > now) reminder.triggerAtUtcMs else now + 2_000L
-            scheduleReminder(reminder.id, reminder.title, reminder.message, targetMs)
+    override suspend fun rescheduleAllPending() {
+        withContext(Dispatchers.IO) {
+            val pendingList = reminderDao.getPending()
+            val now = System.currentTimeMillis()
+            for (reminder in pendingList) {
+                val targetMs = if (reminder.triggerAtUtcMs > now) reminder.triggerAtUtcMs else now + 2_000L
+                scheduleReminder(reminder.id, reminder.title, reminder.message, targetMs)
+            }
         }
     }
 
@@ -129,11 +134,10 @@ class AndroidReminderScheduler(
 class ReminderFallbackWorker(
     appContext: Context,
     params: WorkerParameters
-) : CoroutineWorker(appContext, params), KoinComponent {
-
-    private val reminderDao: ReminderDao by inject()
+) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        val reminderDao = SwaraDatabase.getInstance(applicationContext).reminderDao()
         val reminderId = inputData.getString(AndroidReminderScheduler.EXTRA_REMINDER_ID) ?: return Result.success()
         val existing = reminderDao.getById(reminderId) ?: return Result.success()
         if (existing.isCompleted || existing.status == "FIRED" || existing.status == "DISMISSED") {
