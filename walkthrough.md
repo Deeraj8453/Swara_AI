@@ -310,3 +310,9 @@ cd android
 **Automated coverage:** Existing [DeviceViewModelTest.kt](android/app/src/test/java/com/swara/ai/presentation/device/DeviceViewModelTest.kt) covers loading, error handling, revocation, and device updates. Run `cd android && .\gradlew testDebugUnitTest assembleDebug --no-daemon` on Windows with JDK 17 and Android SDK configured; expected output is `BUILD SUCCESSFUL`.
 
 **Unit-test compilation, Room KSP & Serialization fix:** Added `androidx.test:core:1.5.0` (`testImplementation` only) for `ApplicationProvider` in Robolectric DB/sync tests, enabled `kotlin.serialization` and KSP (`kspAndroid(libs.room.compiler)`) in `android/shared/build.gradle.kts` so `@Serializable` models (`Memory`, `Device`, audit events) and `SwaraDatabase_Impl`/`AuditDatabase_Impl` are generated (adding `DeviceEntity.updatedAt` with DB version `8`), configured synchronous test Room executors and hardened `SyncRepositoryImpl` cancellation, stubbed `AuthRepository.isAuthenticated` in `StreamingChatRepositoryImplTest` (eliminating an uncaught `Dispatchers.IO` NPE that triggered `UncaughtExceptionsBeforeTest`), updated `ToolAuthorizationLayerTest`, corrected `MemoryModelTest`, and stabilized `ChatPresenterTest`.
+
+---
+
+## Documentation Upgrade (`README.md`)
+
+**What was built:** Redesigned `README.md` with the centered `Logo.png` header, GitHub Actions CI & stack badges, a Mermaid end-to-end architecture diagram, repository structure synced to Room v8 and the KMP `shared/` layout, detailed Windows PowerShell / macOS / Linux / Docker Compose / Android (APK download, Emulator, USB `adb reverse`, LAN Wi-Fi) run instructions, environment variable reference, interactive demo script, troubleshooting table, and backend/Android test commands. Verify by rendering `README.md` on GitHub and running the documented backend test suite (`pytest tests/ -v -rs --tb=short` passed `104 passed, 1 skipped` in `5.00s` against local Python 3.11.9 venv).
