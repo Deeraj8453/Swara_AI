@@ -36,7 +36,7 @@ class MemoryModelTest {
         assertEquals("I prefer Kotlin", memory.content)
         assertEquals("Language preference", memory.summary)
         assertEquals(7, memory.importanceScore)
-        assertEquals(0.9f, memory.confidence, 0.001)
+        assertEquals(0.9f, memory.confidence, 0.001f)
         assertEquals("USER_STATED", memory.source)
         assertEquals(listOf("kotlin", "preference"), memory.keywords)
         assertEquals("ACTIVE", memory.status)

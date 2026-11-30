@@ -7,7 +7,6 @@ import com.swara.ai.domain.repository.DeviceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class DeviceUiState(
@@ -30,14 +29,14 @@ class DeviceViewModel(
 
     fun loadDevices() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             val result = deviceRepository.getDevices()
             result.onSuccess { devices ->
                 // Find current device (most recently seen)
                 val currentDeviceId = devices.maxByOrNull { it.lastSeenAt?.toLongOrNull() ?: 0L }?.deviceId
-                _uiState.update { it.copy(isLoading = false, devices = devices, currentDeviceId = currentDeviceId) }
+                _uiState.value = _uiState.value.copy(isLoading = false, devices = devices, currentDeviceId = currentDeviceId)
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
             }
         }
     }
@@ -52,12 +51,11 @@ class DeviceViewModel(
         viewModelScope.launch {
             val result = deviceRepository.registerDevice(deviceId, deviceName, platform, appVersion, osVersion)
             result.onSuccess { device ->
-                _uiState.update { state ->
-                    val updated = state.devices.filter { it.deviceId != device.deviceId } + device
-                    state.copy(devices = updated, currentDeviceId = device.deviceId)
-                }
+                val state = _uiState.value
+                val updated = state.devices.filter { it.deviceId != device.deviceId } + device
+                _uiState.value = state.copy(devices = updated, currentDeviceId = device.deviceId)
             }.onFailure { e ->
-                _uiState.update { it.copy(error = "Failed to register device: ${e.message}") }
+                _uiState.value = _uiState.value.copy(error = "Failed to register device: ${e.message}")
             }
         }
     }
@@ -66,13 +64,12 @@ class DeviceViewModel(
         viewModelScope.launch {
             val result = deviceRepository.revokeDevice(deviceId)
             result.onSuccess {
-                _uiState.update { state ->
-                    state.copy(devices = state.devices.map { d ->
-                        if (d.deviceId == deviceId) d.copy(isRevoked = true) else d
-                    })
-                }
+                val state = _uiState.value
+                _uiState.value = state.copy(devices = state.devices.map { d ->
+                    if (d.deviceId == deviceId) d.copy(isRevoked = true) else d
+                })
             }.onFailure { e ->
-                _uiState.update { it.copy(error = "Failed to revoke device: ${e.message}") }
+                _uiState.value = _uiState.value.copy(error = "Failed to revoke device: ${e.message}")
             }
         }
     }
@@ -81,13 +78,12 @@ class DeviceViewModel(
         viewModelScope.launch {
             val result = deviceRepository.revokeOtherDevices(currentDeviceId)
             result.onSuccess { count ->
-                _uiState.update { state ->
-                    state.copy(devices = state.devices.map { d ->
-                        if (d.deviceId != currentDeviceId) d.copy(isRevoked = true) else d
-                    })
-                }
+                val state = _uiState.value
+                _uiState.value = state.copy(devices = state.devices.map { d ->
+                    if (d.deviceId != currentDeviceId) d.copy(isRevoked = true) else d
+                })
             }.onFailure { e ->
-                _uiState.update { it.copy(error = "Failed to revoke other devices: ${e.message}") }
+                _uiState.value = _uiState.value.copy(error = "Failed to revoke other devices: ${e.message}")
             }
         }
     }
@@ -96,11 +92,12 @@ class DeviceViewModel(
         viewModelScope.launch {
             val result = deviceRepository.updateDevice(deviceId, deviceName, isTrusted)
             result.onSuccess { device ->
-                _uiState.update { state ->
-                    state.copy(devices = state.devices.map { if (it.deviceId == deviceId) device else it })
-                }
+                val state = _uiState.value
+                _uiState.value = state.copy(devices = state.devices.map {
+                    if (it.deviceId == deviceId) device else it
+                })
             }.onFailure { e ->
-                _uiState.update { it.copy(error = "Failed to update device: ${e.message}") }
+                _uiState.value = _uiState.value.copy(error = "Failed to update device: ${e.message}")
             }
         }
     }

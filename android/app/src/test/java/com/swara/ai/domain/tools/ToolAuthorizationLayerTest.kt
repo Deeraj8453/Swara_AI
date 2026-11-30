@@ -44,13 +44,13 @@ class ToolAuthorizationLayerTest {
         // Mock voice identity repository
         val mockRepo = object : VoiceIdentityRepository {
             override val voiceIdentityStatus: kotlinx.coroutines.flow.StateFlow<VoiceIdentityStatus> = 
-                kotlinx.coroutines.flow.MutableStateFlow(VoiceIdentityStatus.NotEnrolled()).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(VoiceIdentityStatus.NotEnrolled())
             override val verificationState: kotlinx.coroutines.flow.StateFlow<VerificationState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(VerificationState.Unverified("Idle")).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(VerificationState.Unverified("Idle"))
             override val enrollmentState: kotlinx.coroutines.flow.StateFlow<EnrollmentState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(EnrollmentState.Cancelled("")).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(EnrollmentState.Cancelled(""))
             override val ownerIdentityState: kotlinx.coroutines.flow.StateFlow<OwnerIdentityState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(OwnerIdentityState.UnknownSpeaker(0.3f, System.currentTimeMillis() + 2 * 60 * 1000)).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(OwnerIdentityState.UnknownSpeaker(0.3f, System.currentTimeMillis() + 2 * 60 * 1000))
             
             override suspend fun fetchVoiceIdentityStatus(): VoiceIdentityStatus = VoiceIdentityStatus.NotEnrolled()
             override suspend fun startEnrollment(provider: String): String = ""
@@ -74,15 +74,15 @@ class ToolAuthorizationLayerTest {
 
         // Public tool should be allowed
         val webSearchDecision = authLayer.authorizeTool("web_search", "Search the web")
-        assertTrue { webSearchDecision is ToolAuthorizationDecision.Allow }
+        assertTrue(webSearchDecision is ToolAuthorizationDecision.Allow)
 
         // Personal tool should be denied for unknown speaker
         val memoryReadDecision = authLayer.authorizeTool("memory_read", "Read my memories")
-        assertTrue { memoryReadDecision is ToolAuthorizationDecision.Deny }
+        assertTrue(memoryReadDecision is ToolAuthorizationDecision.Deny)
 
         // Sensitive tool should be denied for unknown speaker
         val emailSendDecision = authLayer.authorizeTool("email_send", "Send email")
-        assertTrue { emailSendDecision is ToolAuthorizationDecision.Deny }
+        assertTrue(emailSendDecision is ToolAuthorizationDecision.Deny)
     }
 
     @Test
@@ -93,13 +93,13 @@ class ToolAuthorizationLayerTest {
         
         val mockRepo = object : VoiceIdentityRepository {
             override val voiceIdentityStatus: kotlinx.coroutines.flow.StateFlow<VoiceIdentityStatus> = 
-                kotlinx.coroutines.flow.MutableStateFlow(VoiceIdentityStatus.Enrolled("android_default", "1.0", 1, 0.8f, 3, null)).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(VoiceIdentityStatus.Enrolled("android_default", "1.0", 1, 0.8f, 3, null))
             override val verificationState: kotlinx.coroutines.flow.StateFlow<VerificationState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(VerificationState.Verified(0.85f)).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(VerificationState.Verified(0.85f))
             override val enrollmentState: kotlinx.coroutines.flow.StateFlow<EnrollmentState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(EnrollmentState.Cancelled("")).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(EnrollmentState.Cancelled(""))
             override val ownerIdentityState: kotlinx.coroutines.flow.StateFlow<OwnerIdentityState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(OwnerIdentityState.VerifiedOwner(0.85f, now, now + 30 * 60 * 1000)).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(OwnerIdentityState.VerifiedOwner(0.85f, now, now + 30 * 60 * 1000))
             
             override suspend fun fetchVoiceIdentityStatus(): VoiceIdentityStatus = VoiceIdentityStatus.Enrolled("android_default", "1.0", 1, 0.8f, 3, null)
             override suspend fun startEnrollment(provider: String): String = ""
@@ -123,19 +123,19 @@ class ToolAuthorizationLayerTest {
 
         // Public tool
         val webSearchDecision = authLayer.authorizeTool("web_search", "Search the web")
-        assertTrue { webSearchDecision is ToolAuthorizationDecision.Allow }
+        assertTrue(webSearchDecision is ToolAuthorizationDecision.Allow)
 
         // Personal tool
         val memoryReadDecision = authLayer.authorizeTool("memory_read", "Read my memories")
-        assertTrue { memoryReadDecision is ToolAuthorizationDecision.Allow }
+        assertTrue(memoryReadDecision is ToolAuthorizationDecision.Allow)
 
         // Sensitive tool
         val emailSendDecision = authLayer.authorizeTool("email_send", "Send email")
-        assertTrue { emailSendDecision is ToolAuthorizationDecision.Allow }
+        assertTrue(emailSendDecision is ToolAuthorizationDecision.Allow)
 
         // Critical tool requires step-up even for verified owner
         val deleteAccountDecision = authLayer.authorizeTool("delete_account", "Delete account")
-        assertTrue { deleteAccountDecision is ToolAuthorizationDecision.RequireStepUp }
+        assertTrue(deleteAccountDecision is ToolAuthorizationDecision.RequireStepUp)
     }
 
     @Test
@@ -146,13 +146,13 @@ class ToolAuthorizationLayerTest {
         
         val mockRepo = object : VoiceIdentityRepository {
             override val voiceIdentityStatus: kotlinx.coroutines.flow.StateFlow<VoiceIdentityStatus> = 
-                kotlinx.coroutines.flow.MutableStateFlow(VoiceIdentityStatus.Enrolled("android_default", "1.0", 1, 0.6f, 3, null)).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(VoiceIdentityStatus.Enrolled("android_default", "1.0", 1, 0.6f, 3, null))
             override val verificationState: kotlinx.coroutines.flow.StateFlow<VerificationState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(VerificationState.LowConfidence(0.6f, true)).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(VerificationState.LowConfidence(0.6f, true))
             override val enrollmentState: kotlinx.coroutines.flow.StateFlow<EnrollmentState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(EnrollmentState.Cancelled("")).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(EnrollmentState.Cancelled(""))
             override val ownerIdentityState: kotlinx.coroutines.flow.StateFlow<OwnerIdentityState> = 
-                kotlinx.coroutines.flow.MutableStateFlow(OwnerIdentityState.LowConfidence(0.6f, true, now + 5 * 60 * 1000)).asStateFlow()
+                kotlinx.coroutines.flow.MutableStateFlow(OwnerIdentityState.LowConfidence(0.6f, true, now + 5 * 60 * 1000))
             
             override suspend fun fetchVoiceIdentityStatus(): VoiceIdentityStatus = VoiceIdentityStatus.Enrolled("android_default", "1.0", 1, 0.6f, 3, null)
             override suspend fun startEnrollment(provider: String): String = ""
@@ -176,18 +176,18 @@ class ToolAuthorizationLayerTest {
 
         // Public tool allowed
         val webSearchDecision = authLayer.authorizeTool("web_search", "Search the web")
-        assertTrue { webSearchDecision is ToolAuthorizationDecision.Allow }
+        assertTrue(webSearchDecision is ToolAuthorizationDecision.Allow)
 
         // Personal tool requires step-up
         val memoryReadDecision = authLayer.authorizeTool("memory_read", "Read my memories")
-        assertTrue { memoryReadDecision is ToolAuthorizationDecision.RequireStepUp }
+        assertTrue(memoryReadDecision is ToolAuthorizationDecision.RequireStepUp)
 
         // Sensitive tool requires step-up
         val emailSendDecision = authLayer.authorizeTool("email_send", "Send email")
-        assertTrue { emailSendDecision is ToolAuthorizationDecision.RequireStepUp }
+        assertTrue(emailSendDecision is ToolAuthorizationDecision.RequireStepUp)
 
         // Critical tool requires step-up
         val deleteAccountDecision = authLayer.authorizeTool("delete_account", "Delete account")
-        assertTrue { deleteAccountDecision is ToolAuthorizationDecision.RequireStepUp }
+        assertTrue(deleteAccountDecision is ToolAuthorizationDecision.RequireStepUp)
     }
 }

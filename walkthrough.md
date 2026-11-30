@@ -300,3 +300,13 @@ cd android
 - **6 Languages, Code-Switching, Follow-Up Updates & Offline Translation**: Expanded `LanguageDetector` and `IntentEngine` to support `en`, `hi`, `kn`, `ta`, `te`, `ml` plus romanized Indian code-switching (`Naale 10 AM ge electricity bill pay maadoke remind maadu`), follow-up reminder rescheduling (`UPDATE_REMINDER`), and an offline 6-language phrasebook (`TRANSLATE_TEXT`).
 - **Mobile Simulator Backend Console (`GET /` on port `8000`)**: Updated `backend/src/static/index.html`, `demo.css`, and `demo.js` (strict CSP `script-src 'self'` compatible) into a phone-framed Voice Orb simulator with Owner Voice Lock controls, `/api/v1/voice-identity/enroll/*` enrollment, and `POST /api/v1/auth/demo-session` (`SWARA_MODE=demo` only; returns HTTP `403` in `production` mode).
 - **How to verify**: Follow `README.md` (`docker compose up --build` and open `http://localhost:8000`, or run `pytest backend/tests/ -v`).
+
+---
+
+## Android CI Compilation Fix
+
+**What was fixed:** The Android CI build failed in `DeviceViewModel` because `_uiState.update` could not be resolved by the installed Kotlin compiler configuration. The state mutations now assign immutable `DeviceUiState` copies directly through `_uiState.value`, preserving the same behavior and avoiding the ambiguous extension import. The Koin graph also now resolves `StepUpAuthManager` and `VoiceIdentityAuditLogger` explicitly at their constructor call sites, instead of relying on ambiguous `get()` inference.
+
+**Automated coverage:** Existing [DeviceViewModelTest.kt](android/app/src/test/java/com/swara/ai/presentation/device/DeviceViewModelTest.kt) covers loading, error handling, revocation, and device updates. Run `cd android && .\gradlew testDebugUnitTest assembleDebug --no-daemon` on Windows with JDK 17 and Android SDK configured; expected output is `BUILD SUCCESSFUL`.
+
+**Unit-test compilation follow-up:** Added `androidx.test:core:1.5.0` (`testImplementation` only) for `ApplicationProvider` in Robolectric DB/sync tests, corrected the `Memory.confidence` float assertion (`0.001f`), removed a stale `ChatMemoryRepository.getHistory()` override and bound `ChatPresenterTest` to `testDispatcher`, removed redundant `.asStateFlow()` calls on `MutableStateFlow` mocks, and converted lambda-style `assertTrue { ... }` calls to JUnit-compatible `assertTrue(...)` assertions.

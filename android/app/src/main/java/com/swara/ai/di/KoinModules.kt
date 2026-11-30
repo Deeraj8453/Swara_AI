@@ -69,7 +69,12 @@ val appModule = module {
     viewModel { SplashViewModel(authRepository = get()) }
     viewModel { HistoryViewModel(conversationRepository = get()) }
     viewModel { MemoryViewModel(memoryRepository = get()) }
-    viewModel { VoiceIdentityViewModel(voiceIdentityRepository = get(), stepUpAuthManager = get()) }
+    viewModel {
+        VoiceIdentityViewModel(
+            voiceIdentityRepository = get(),
+            stepUpAuthManager = get<StepUpAuthManager>()
+        )
+    }
     viewModel { DeviceViewModel(deviceRepository = get()) }
     viewModel {
         SettingsViewModel(
@@ -131,7 +136,7 @@ val appModule = module {
             audioPreprocessor = get(),
             sessionManager = get(),
             deviceLockListener = get(),
-            auditLogger = get(),
+            auditLogger = get<VoiceIdentityAuditLogger>(),
             tokenStore = get()
         )
     }

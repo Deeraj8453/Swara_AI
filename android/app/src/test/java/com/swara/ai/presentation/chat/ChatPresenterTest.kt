@@ -7,8 +7,11 @@ import com.swara.ai.domain.repository.SettingsRepository
 import com.swara.ai.domain.repository.StreamChunk
 import com.swara.ai.domain.repository.StreamingChatRepository
 import com.swara.ai.domain.voice.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,11 +46,13 @@ class ChatPresenterTest {
     private var capturedActionIntent: String? = null
     private var capturedActionJson: String? = null
 
+    private lateinit var presenterScope: CoroutineScope
     private lateinit var presenter: ChatPresenter
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
+        presenterScope = CoroutineScope(testDispatcher + SupervisorJob())
 
         val settingsRepo = object : SettingsRepository {
             override fun getPreferredLanguage(): Flow<String> = langFlow
@@ -131,8 +136,7 @@ class ChatPresenterTest {
         }
 
         val fakeChatMem = object : ChatMemoryRepository {
-            override suspend fun saveMessage(sessionId: String, role: String, content: String, language: String) {}
-            override suspend fun getHistory(limit: Int): List<ChatMessage> = emptyList()
+            override suspend fun saveMessage(sessionId: String, role: String, content: String, lang: String) {}
             override suspend fun clearHistory() {}
         }
 
@@ -153,6 +157,7 @@ class ChatPresenterTest {
             voiceEngine = fakeVoiceEngine,
             streamingChatRepository = fakeStreamingRepo,
             voiceIdentityRepository = mockVoiceId,
+            scope = presenterScope,
             onActionResult = { intent, json ->
                 capturedActionIntent = intent
                 capturedActionJson = json
@@ -162,6 +167,8 @@ class ChatPresenterTest {
 
     @After
     fun tearDown() {
+        presenter.onCleared()
+        presenterScope.cancel()
         Dispatchers.resetMain()
     }
 
