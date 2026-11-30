@@ -8,8 +8,10 @@ import com.swara.ai.domain.repository.AuthRepository
 import com.swara.ai.domain.repository.DeviceRepository
 import com.swara.ai.domain.repository.MemoryRepository
 import com.swara.ai.domain.repository.SyncState
+import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -40,11 +42,14 @@ class SyncRepositoryImplTest {
     private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
-    fun setup() = runTest(testDispatcher) {
+    fun setup() {
         Dispatchers.setMain(testDispatcher)
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val directExecutor = Executor { it.run() }
         db = Room.inMemoryDatabaseBuilder(context, SwaraDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(directExecutor)
+            .setTransactionExecutor(directExecutor)
             .build()
 
         mockMemoryRepo = mock(MemoryRepository::class.java)
@@ -53,10 +58,12 @@ class SyncRepositoryImplTest {
         mockUserStore = mock(UserStore::class.java)
         mockTokenStore = mock(TokenStore::class.java)
 
-        `when`(mockUserStore.getUserId()).thenReturn(1L)
-        `when`(mockUserStore.getUserEmail()).thenReturn("test@example.com")
-        `when`(mockTokenStore.hasTokens()).thenReturn(true)
-        `when`(mockTokenStore.getAccessToken()).thenReturn("test-token")
+        runBlocking {
+            `when`(mockUserStore.getUserId()).thenReturn(1L)
+            `when`(mockUserStore.getUserEmail()).thenReturn("test@example.com")
+            `when`(mockTokenStore.hasTokens()).thenReturn(true)
+            `when`(mockTokenStore.getAccessToken()).thenReturn("test-token")
+        }
 
         syncRepo = SyncRepositoryImpl(
             context = context,

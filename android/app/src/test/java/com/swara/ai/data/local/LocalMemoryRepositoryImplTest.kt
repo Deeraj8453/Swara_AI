@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.swara.ai.domain.repository.SyncRepository
+import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -35,18 +37,23 @@ class LocalMemoryRepositoryImplTest {
     private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
-    fun setup() = runTest(testDispatcher) {
+    fun setup() {
         Dispatchers.setMain(testDispatcher)
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val directExecutor = Executor { it.run() }
         db = Room.inMemoryDatabaseBuilder(context, SwaraDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(directExecutor)
+            .setTransactionExecutor(directExecutor)
             .build()
 
         mockSyncRepo = mock(SyncRepository::class.java)
         mockUserStore = mock(UserStore::class.java)
 
-        `when`(mockUserStore.getUserId()).thenReturn(1L)
-        `when`(mockSyncRepo.syncMemory(anyString())).thenReturn(Result.success(Unit))
+        runBlocking {
+            `when`(mockUserStore.getUserId()).thenReturn(1L)
+            `when`(mockSyncRepo.syncMemory(anyString())).thenReturn(Result.success(Unit))
+        }
 
         repo = LocalMemoryRepository(
             memoryDao = db.memoryDao(),
